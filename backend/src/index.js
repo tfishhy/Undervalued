@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { startScheduler, runMorning, runEvening } = require('./cron/scheduler');
+const apiRouter = require('./routes/api');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -9,11 +10,9 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-// ── Health check ──────────────────────────────────────────────────────────────
+// ── API routes ────────────────────────────────────────────────────────────────
 
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date() });
-});
+app.use('/api', apiRouter);
 
 // ── Manual pipeline triggers (fire-and-forget, return 202 immediately) ────────
 

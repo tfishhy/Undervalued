@@ -1,0 +1,203 @@
+const { Router } = require('express');
+const { db, getLatestRun, getTodaysSummary } = require('../db/db');
+const { getRemainingTokens } = require('../analysis/aiFilter');
+
+const DAILY_TOKEN_LIMIT = 50000;
+const router = Router();
+
+// ── Prepared queries ──────────────────────────────────────────────────────────
+
+const getRunById = db.prepare(
+  `SELECT id, run_type, started_at, completed_at, status, post_count
+   FROM runs WHERE id = ?`
+);
+
+const getLastNRuns = db.prepare(
+  `SELECT id, run_type, started_at, completed_at, status, post_count
+   FROM runs ORDER BY id DESC LIMIT ?`
+);
+
+const getLatestDoneRun = db.prepare(
+  `SELECT id, run_type, started_at, completed_at, status, post_count
+   FROM runs WHERE status = 'done' ORDER BY id DESC LIMIT 1`
+);
+
+const getTickersByRunAndBucket = db.prepare(
+  `SELECT ticker, mention_count, price_change, bucket, ai_summary, sentiment
+   FROM ticker_mentions
+   WHERE run_id = ? AND bucket = ?
+   ORDER BY mention_count DESC`
+);
+
+const getAllTickersByRun = db.prepare(
+  `SELECT ticker, mention_count, price_change, bucket, ai_summary, sentiment
+   FROM ticker_mentions
+   WHERE run_id = ?
+   ORDER BY mention_count DESC`
+);
+
+const getTickerRow = db.prepare(
+  `SELECT tm.ticker, tm.mention_count, tm.price_change, tm.bucket,
+          tm.ai_summary, tm.sentiment,
+          r.id AS run_id
+   FROM ticker_mentions tm
+   JOIN runs r ON r.id = tm.run_id
+   WHERE tm.ticker = ?
+   ORDER BY r.id DESC LIMIT 1`
+);
+
+const getPostsByTicker = db.prepare(
+  `SELECT p.reddit_id, p.subreddit, p.title, p.url, p.upvotes,
+          p.num_comments, p.created_utc, p.flair
+   FROM posts p
+   WHERE (p.title LIKE ? OR p.body LIKE ?)
+     AND p.run_id = ?
+   ORDER BY p.num_comments DESC
+   LIMIT 10`
+);
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function shapeRun(row) {
+  if (!row) return null;
+  return {
+    runId:       row.id,
+    runType:     row.run_type,
+    startedAt:   row.started_at,
+    completedAt: row.completed_at,
+    status:      row.status,
+    postCount:   row.post_count,
+  };
+}
+
+function shapeTicker(row) {
+  return {
+    ticker:       row.ticker,
+    mentionCount: row.mention_count,
+    change24h:    row.price_change ?? null,
+    bucket:       row.bucket ?? null,
+    sentiment:    row.sentiment ?? null,
+    summary:      row.ai_summary ?? null,
+  };
+}
+
+function latestRunId() {
+  return getLatestDoneRun.get()?.id ?? null;
+}
+
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ── GET /today ────────────────────────────────────────────────────────────────
+
+router.get('/today', (req, res) => {
+  const summary = getTodaysSummary();
+
+  const morningRow = summary?.morning_run_id
+    ? getRunById.get(summary.morning_run_id)
+    : getLatestRun('morning');
+
+  const eveningRow = summary?.evening_run_id
+    ? getRunById.get(summary.evening_run_id)
+    : getLatestRun('evening');
+
+  const activeRunId = eveningRow?.id ?? morningRow?.id ?? null;
+  const tickers = activeRunId
+    ? getAllTickersByRun.all(activeRunId).map(shapeTicker)
+    : [];
+
+  let watchlist = null;
+  try {
+    watchlist = summary?.top_tickers ? JSON.parse(summary.top_tickers) : null;
+  } catch { /* ignore malformed JSON */ }
+
+  res.json({
+    date:     todayISO(),
+    morning:  shapeRun(morningRow),
+    evening:  shapeRun(eveningRow),
+    tickers,
+    recap:    summary?.recap_text ?? null,
+    watchlist,
+  });
+});
+
+// ── GET /hot ──────────────────────────────────────────────────────────────────
+
+router.get('/hot', (req, res) => {
+  const runId = latestRunId();
+  if (!runId) return res.json([]);
+  res.json(getTickersByRunAndBucket.all(runId, 'hot').map(shapeTicker));
+});
+
+// ── GET /slept-on ─────────────────────────────────────────────────────────────
+
+router.get('/slept-on', (req, res) => {
+  const runId = latestRunId();
+  if (!runId) return res.json([]);
+  res.json(getTickersByRunAndBucket.all(runId, 'slept_on').map(shapeTicker));
+});
+
+// ── GET /gems ─────────────────────────────────────────────────────────────────
+
+router.get('/gems', (req, res) => {
+  const runId = latestRunId();
+  if (!runId) return res.json([]);
+  res.json(getTickersByRunAndBucket.all(runId, 'hidden_gem').map(shapeTicker));
+});
+
+// ── GET /ticker/:symbol ───────────────────────────────────────────────────────
+
+router.get('/ticker/:symbol', (req, res) => {
+  const symbol = req.params.symbol.toUpperCase();
+  const row = getTickerRow.get(symbol);
+
+  if (!row) {
+    return res.status(404).json({ error: `Ticker ${symbol} not found` });
+  }
+
+  const pattern = `%${symbol}%`;
+  const posts = getPostsByTicker.all(pattern, pattern, row.run_id).map(p => ({
+    redditId:    p.reddit_id,
+    subreddit:   p.subreddit,
+    title:       p.title,
+    url:         p.url,
+    upvotes:     p.upvotes,
+    numComments: p.num_comments,
+    createdUtc:  p.created_utc,
+    flair:       p.flair,
+  }));
+
+  res.json({
+    ticker:       row.ticker,
+    mentionCount: row.mention_count,
+    change24h:    row.price_change ?? null,
+    bucket:       row.bucket ?? null,
+    sentiment:    row.sentiment ?? null,
+    summary:      row.ai_summary ?? null,
+    posts,
+  });
+});
+
+// ── GET /runs ─────────────────────────────────────────────────────────────────
+
+router.get('/runs', (req, res) => {
+  res.json(getLastNRuns.all(10).map(shapeRun));
+});
+
+// ── GET /health ───────────────────────────────────────────────────────────────
+
+router.get('/health', (req, res) => {
+  const lastRun = getLatestDoneRun.get();
+  const tokensUsed = DAILY_TOKEN_LIMIT - getRemainingTokens();
+
+  res.json({
+    status:          'ok',
+    lastRun:         lastRun?.completed_at ?? null,
+    nextMorning:     '8:30 AM EDT',
+    nextEvening:     '5:00 PM EDT',
+    todayTokensUsed: tokensUsed,
+  });
+});
+
+module.exports = router;
