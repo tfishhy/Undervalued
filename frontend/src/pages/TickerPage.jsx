@@ -5,10 +5,10 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import EmptyState from '@/components/EmptyState';
 
 const SENTIMENT_STYLES = {
-  bullish: { bg: '#16a34a', label: 'Bullish' },
-  bearish: { bg: '#dc2626', label: 'Bearish' },
-  neutral: { bg: '#ca8a04', label: 'Neutral' },
-  mixed:   { bg: '#2563eb', label: 'Mixed' },
+  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
+  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
+  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
+  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
 };
 
 const SIGNAL_CONFIG = {
@@ -171,7 +171,7 @@ export default function TickerPage() {
               {data.ticker ?? symbol}
             </h1>
             {sentimentStyle && (
-              <span style={{ background: sentimentStyle.bg, color: '#fff', borderRadius: '999px', padding: '4px 14px', fontSize: '13px', fontWeight: 500 }}>
+              <span style={{ background: sentimentStyle.bg, color: sentimentStyle.color, borderRadius: '999px', padding: '4px 14px', fontSize: '13px', fontWeight: 500 }}>
                 {sentimentStyle.label}
               </span>
             )}
@@ -235,7 +235,7 @@ export default function TickerPage() {
                         <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
                           Sentiment
                         </span>
-                        <span style={{ background: sentimentStyle.bg, color: '#fff', borderRadius: '999px', padding: '6px 16px', fontSize: '13px', fontWeight: 600, alignSelf: 'flex-start' }}>
+                        <span style={{ background: sentimentStyle.bg, color: sentimentStyle.color, borderRadius: '999px', padding: '6px 16px', fontSize: '13px', fontWeight: 600, alignSelf: 'flex-start' }}>
                           {sentimentStyle.label}
                         </span>
                       </div>

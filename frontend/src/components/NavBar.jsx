@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 
 const links = [
@@ -8,40 +9,49 @@ const links = [
   { to: '/recap', label: 'Recap' },
 ];
 
+function NavItem({ to, label, end }) {
+  const [hovered, setHovered] = useState(false);
+
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      style={({ isActive }) => ({
+        display:        'inline-block',
+        padding:        '6px 12px',
+        borderRadius:   '8px',
+        fontSize:       '14px',
+        fontWeight:     500,
+        textDecoration: 'none',
+        color:      isActive ? '#6366f1' : hovered ? '#1d1d1f' : '#6e6e73',
+        background: isActive ? 'rgba(99,102,241,0.08)' : hovered ? 'rgba(0,0,0,0.05)' : 'transparent',
+        transition: 'background 0.12s, color 0.12s',
+      })}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      {label}
+    </NavLink>
+  );
+}
+
 export default function NavBar() {
   return (
     <header
       className="sticky top-0 z-50 backdrop-blur-md"
       style={{
-        background: 'rgba(245,245,247,0.85)',
-        borderBottom: '1px solid var(--border)',
+        background:   'rgba(245,245,247,0.88)',
+        borderBottom: '1px solid rgba(0,0,0,0.07)',
       }}
     >
-      <div className="mx-auto flex max-w-[1100px] items-center justify-between px-6 py-3">
-        <span className="text-lg font-semibold" style={{ color: 'var(--accent)' }}>
-          RedditStocks
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between px-10 py-3">
+        <span style={{ fontSize: '16px', fontWeight: 700, color: '#1d1d1f', letterSpacing: '-0.02em' }}>
+          Undervalued
         </span>
 
-        <nav className="flex items-center gap-1">
+        <nav style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
           {links.map(({ to, label, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                [
-                  'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'underline underline-offset-4'
-                    : 'hover:text-[var(--accent)]',
-                ].join(' ')
-              }
-              style={({ isActive }) => ({
-                color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
-              })}
-            >
-              {label}
-            </NavLink>
+            <NavItem key={to} to={to} label={label} end={end} />
           ))}
         </nav>
       </div>

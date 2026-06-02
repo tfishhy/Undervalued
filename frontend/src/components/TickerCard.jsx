@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom';
 
 const SENTIMENT_STYLES = {
-  bullish: { bg: '#16a34a', label: 'Bullish' },
-  bearish: { bg: '#dc2626', label: 'Bearish' },
-  neutral: { bg: '#ca8a04', label: 'Neutral' },
-  mixed:   { bg: '#2563eb', label: 'Mixed' },
+  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
+  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
+  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
+  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
 };
 
 const SIGNAL_CONFIG = {
@@ -75,8 +75,8 @@ export default function TickerCard({
 
         {sentimentStyle && (
           <span
-            className="w-fit rounded-full px-2 py-0.5 text-[11px] font-medium text-white"
-            style={{ background: sentimentStyle.bg }}
+            className="w-fit rounded-full px-2 py-0.5 text-[11px] font-medium"
+            style={{ background: sentimentStyle.bg, color: sentimentStyle.color }}
           >
             {sentimentStyle.label}
           </span>
