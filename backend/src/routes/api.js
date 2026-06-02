@@ -141,9 +141,20 @@ router.get('/slept-on', (req, res) => {
 // ── GET /gems ─────────────────────────────────────────────────────────────────
 
 router.get('/gems', (req, res) => {
-  const runId = latestRunId();
-  if (!runId) return res.json([]);
-  res.json(getTickersByRunAndBucket.all(runId, 'hidden_gem').map(shapeTicker));
+  try {
+    const runId = latestRunId();
+    if (!runId) return res.json([]);
+
+    // Coerce to Number in case better-sqlite3 returns a BigInt
+    const results = getTickersByRunAndBucket.all(Number(runId), 'hidden_gem');
+    if (!results || results.length === 0) return res.json([]);
+
+    // filter(Boolean) guards against any undefined/null rows
+    res.json(results.filter(Boolean).map(shapeTicker));
+  } catch (err) {
+    console.error('[api] /gems error:', err.message);
+    res.json([]);
+  }
 });
 
 // ── GET /ticker/:symbol ───────────────────────────────────────────────────────

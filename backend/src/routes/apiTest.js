@@ -3,7 +3,9 @@ const axios = require('axios');
 const BASE = 'http://localhost:3001/api';
 
 function truncate(val, max = 120) {
+  if (val === undefined || val === null) return String(val);
   const str = JSON.stringify(val);
+  if (typeof str !== 'string') return '';
   return str.length > max ? str.slice(0, max) + '…' : str;
 }
 
@@ -12,7 +14,9 @@ async function hit(method, path) {
     const res = await axios({ method, url: `${BASE}${path}`, timeout: 8000 });
     const body = res.data;
     const preview = Array.isArray(body)
-      ? `Array(${body.length}) ${truncate(body[0])}`
+      ? body.length > 0
+        ? `Array(${body.length}) ${truncate(body[0])}`
+        : 'Array(0) []'
       : truncate(body);
     console.log(`  ✓ ${method.toUpperCase()} ${path}  →  ${res.status}  |  ${preview}`);
   } catch (err) {
