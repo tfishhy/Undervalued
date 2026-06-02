@@ -1,0 +1,369 @@
+import { useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { useApi } from '@/hooks/useApi';
+import LoadingSpinner from '@/components/LoadingSpinner';
+import EmptyState from '@/components/EmptyState';
+
+const SENTIMENT_STYLES = {
+  bullish: { bg: '#16a34a', label: 'Bullish' },
+  bearish: { bg: '#dc2626', label: 'Bearish' },
+  neutral: { bg: '#ca8a04', label: 'Neutral' },
+  mixed:   { bg: '#2563eb', label: 'Mixed' },
+};
+
+const SIGNAL_CONFIG = {
+  confirmed: { icon: '✓', label: 'confirmed', color: '#16a34a' },
+  emerging:  { icon: '↑', label: 'emerging',  color: '#2563eb' },
+  faded:     { icon: '↓', label: 'faded',      color: '#9ca3af' },
+};
+
+const TIMEFRAMES = [
+  { label: '1D', interval: '5' },
+  { label: '5D', interval: '15' },
+  { label: '1M', interval: 'D' },
+  { label: '6M', interval: 'W' },
+  { label: '1Y', interval: 'M' },
+];
+
+const TABS = ['AI Analysis', 'Reddit Posts'];
+
+function fmt(val) {
+  if (val === null || val === undefined) return null;
+  const n = Number(val);
+  return isNaN(n) ? null : n;
+}
+
+function formatLargeNum(val) {
+  const n = fmt(val);
+  if (n === null) return null;
+  if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
+  if (n >= 1e9)  return `$${(n / 1e9).toFixed(1)}B`;
+  if (n >= 1e6)  return `$${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3)  return `$${(n / 1e3).toFixed(1)}K`;
+  return `$${n.toFixed(0)}`;
+}
+
+function formatVolume(val) {
+  const n = fmt(val);
+  if (n === null) return null;
+  if (n >= 1e9)  return `${(n / 1e9).toFixed(1)}B`;
+  if (n >= 1e6)  return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3)  return `${(n / 1e3).toFixed(1)}K`;
+  return `${n.toFixed(0)}`;
+}
+
+function StatCard({ label, value, valueColor }) {
+  return (
+    <div
+      style={{
+        background:   '#ffffff',
+        border:       '1px solid rgba(0,0,0,0.07)',
+        borderRadius: '12px',
+        padding:      '16px',
+        display:      'flex',
+        flexDirection:'column',
+        gap:          '6px',
+      }}
+    >
+      <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+        {label}
+      </span>
+      <span style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.1, color: valueColor ?? '#1d1d1f', fontVariantNumeric: 'tabular-nums' }}>
+        {value ?? '—'}
+      </span>
+    </div>
+  );
+}
+
+function PostRow({ post }) {
+  const preview = post.body?.trim().slice(0, 180);
+  return (
+    <a
+      href={post.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '14px 16px', borderRadius: '10px', textDecoration: 'none', transition: 'background 0.12s' }}
+      onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.03)'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+        {post.subreddit && (
+          <span style={{ background: 'rgba(0,0,0,0.05)', color: '#6e6e73', borderRadius: '999px', padding: '2px 8px', fontSize: '11px', fontWeight: 500, flexShrink: 0 }}>
+            r/{post.subreddit}
+          </span>
+        )}
+        <div style={{ display: 'flex', gap: '10px', fontSize: '11px', color: '#6e6e73', marginLeft: 'auto' }}>
+          {post.upvotes != null     && <span>{post.upvotes.toLocaleString()} up</span>}
+          {post.numComments != null && <span>{post.numComments.toLocaleString()} comments</span>}
+        </div>
+      </div>
+      <p style={{ fontSize: '14px', fontWeight: 500, lineHeight: 1.4, color: '#1d1d1f', margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+        {post.title}
+      </p>
+      {preview && (
+        <p style={{ fontSize: '12px', lineHeight: 1.55, color: '#6e6e73', margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          {preview}{(post.body?.length ?? 0) > 180 ? '…' : ''}
+        </p>
+      )}
+    </a>
+  );
+}
+
+export default function TickerPage() {
+  const { symbol }  = useParams();
+  const navigate    = useNavigate();
+  const [tfIndex, setTfIndex] = useState(2);
+  const [activeTab, setActiveTab] = useState(0);
+
+  const { data, loading, error }                   = useApi(`/ticker/${symbol}`);
+  const { data: priceData, loading: priceLoading } = useApi(`/price/${symbol}`);
+
+  if (loading) return <LoadingSpinner />;
+
+  if (error || !data) {
+    return (
+      <div>
+        <BackBtn navigate={navigate} />
+        <EmptyState
+          title={`No data for ${symbol}`}
+          message="This ticker hasn't appeared in a recent run, or the backend is offline."
+        />
+      </div>
+    );
+  }
+
+  const livePrice     = fmt(priceData?.price);
+  const liveChange    = fmt(priceData?.change24h);
+  const liveVolume    = priceData?.volume;
+  const liveMarketCap = priceData?.marketCap;
+
+  const changeNum  = liveChange ?? fmt(data.change24h);
+  const isPositive = changeNum !== null && changeNum >= 0;
+  const changeStr  = changeNum !== null
+    ? `${isPositive ? '+' : ''}${changeNum.toFixed(2)}%`
+    : null;
+  const priceStr = livePrice != null ? `$${livePrice.toFixed(2)}` : null;
+
+  const sentimentStyle = SENTIMENT_STYLES[data.sentiment?.toLowerCase()] ?? null;
+  const signalCfg      = SIGNAL_CONFIG[data.signal?.toLowerCase()] ?? null;
+  const bucketLabel    = data.bucket
+    ? data.bucket.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    : null;
+
+  const currentInterval = TIMEFRAMES[tfIndex].interval;
+  const chartSrc = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${currentInterval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
+
+  return (
+    <div>
+
+      {/* BACK */}
+      <BackBtn navigate={navigate} />
+
+      {/* TWO-COLUMN */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '40px', marginTop: '28px' }}>
+
+        {/* ── LEFT 45% ── */}
+        <div style={{ width: '45%', flexShrink: 0, paddingRight: '32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '28px' }}>
+
+          {/* HEADER */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+            <h1 style={{ fontSize: '34px', fontWeight: 700, color: '#1d1d1f', margin: 0 }}>
+              {data.ticker ?? symbol}
+            </h1>
+            {sentimentStyle && (
+              <span style={{ background: sentimentStyle.bg, color: '#fff', borderRadius: '999px', padding: '4px 14px', fontSize: '13px', fontWeight: 500 }}>
+                {sentimentStyle.label}
+              </span>
+            )}
+            {signalCfg && (
+              <span style={{ fontSize: '13px', fontWeight: 500, color: signalCfg.color }}>
+                {signalCfg.icon} {signalCfg.label}
+              </span>
+            )}
+          </div>
+
+          {/* STATS 2×3 GRID */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+            <StatCard label="Price"      value={priceLoading ? '...' : priceStr} />
+            <StatCard
+              label="24h Change"
+              value={priceLoading ? '...' : changeStr}
+              valueColor={changeNum !== null ? (isPositive ? '#16a34a' : '#dc2626') : undefined}
+            />
+            <StatCard label="Mentions"   value={data.mentionCount?.toString()} />
+            <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />
+            <StatCard label="Volume"     value={priceLoading ? '...' : formatVolume(liveVolume)} />
+            <StatCard label="Bucket"     value={bucketLabel} />
+          </div>
+
+          {/* TABS */}
+          <div>
+            {/* Tab bar */}
+            <div style={{ display: 'flex', borderBottom: '1px solid rgba(0,0,0,0.08)', marginBottom: '20px' }}>
+              {TABS.map((tab, i) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(i)}
+                  style={{
+                    background:    'none',
+                    border:        'none',
+                    borderBottom:  i === activeTab ? '2px solid #6366f1' : '2px solid transparent',
+                    padding:       '10px 16px',
+                    fontSize:      '14px',
+                    fontWeight:    i === activeTab ? 600 : 400,
+                    color:         i === activeTab ? '#6366f1' : '#6e6e73',
+                    cursor:        'pointer',
+                    marginBottom:  '-1px',
+                    transition:    'color 0.15s',
+                  }}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+
+            {/* AI Analysis tab */}
+            {activeTab === 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {data.summary ? (
+                  <>
+                    <p style={{ fontSize: '15px', lineHeight: 1.8, color: '#1d1d1f', margin: 0 }}>
+                      {data.summary}
+                    </p>
+                    {sentimentStyle && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                          Sentiment
+                        </span>
+                        <span style={{ background: sentimentStyle.bg, color: '#fff', borderRadius: '999px', padding: '6px 16px', fontSize: '13px', fontWeight: 600, alignSelf: 'flex-start' }}>
+                          {sentimentStyle.label}
+                        </span>
+                      </div>
+                    )}
+                    {data.keyTheme && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                          Key Theme
+                        </span>
+                        <span style={{ fontSize: '14px', fontWeight: 500, color: '#6366f1' }}>
+                          {data.keyTheme}
+                        </span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p style={{ fontSize: '14px', color: '#6e6e73' }}>No AI analysis available for this ticker.</p>
+                )}
+              </div>
+            )}
+
+            {/* Reddit Posts tab */}
+            {activeTab === 1 && (
+              <div>
+                {data.posts && data.posts.length > 0 ? (
+                  <>
+                    <div style={{ maxHeight: '480px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      {data.posts.slice(0, 10).map((post, i) => (
+                        <PostRow key={post.redditId ?? post.url ?? i} post={post} />
+                      ))}
+                    </div>
+                    {data.posts.length > 10 && (
+                      <a
+                        href={`https://www.reddit.com/search/?q=${encodeURIComponent(symbol)}&type=link&sort=top`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ display: 'inline-block', marginTop: '12px', fontSize: '13px', color: '#6366f1', textDecoration: 'none' }}
+                        onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                      >
+                        View more on Reddit
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <p style={{ fontSize: '14px', color: '#6e6e73' }}>No posts found mentioning {symbol}.</p>
+                )}
+              </div>
+            )}
+          </div>
+
+        </div>{/* end left */}
+
+        {/* ── RIGHT 55% — sticky chart ── */}
+        <div style={{ flex: 1, position: 'sticky', top: '88px', alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+
+          {/* Timeframe pills — right-aligned */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+            {TIMEFRAMES.map((tf, i) => {
+              const isActive = i === tfIndex;
+              return (
+                <button
+                  key={tf.label}
+                  onClick={() => setTfIndex(i)}
+                  style={{
+                    background:   isActive ? '#6366f1' : 'rgba(0,0,0,0.06)',
+                    color:        isActive ? '#ffffff' : '#6e6e73',
+                    border:       'none',
+                    borderRadius: '999px',
+                    padding:      '5px 13px',
+                    fontSize:     '12px',
+                    fontWeight:   500,
+                    cursor:       'pointer',
+                    transition:   'background 0.15s, color 0.15s',
+                  }}
+                >
+                  {tf.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Chart */}
+          <div
+            style={{
+              overflow:     'hidden',
+              borderRadius: '16px',
+              padding:      '4px',
+              background:   '#ffffff',
+              border:       '1px solid rgba(0,0,0,0.07)',
+            }}
+          >
+            <iframe
+              key={currentInterval}
+              src={chartSrc}
+              width="100%"
+              height="480"
+              style={{ border: 'none', borderRadius: '13px', display: 'block' }}
+              title={`${symbol} price chart`}
+            />
+          </div>
+
+        </div>{/* end right */}
+
+      </div>
+    </div>
+  );
+}
+
+function BackBtn({ navigate }) {
+  return (
+    <button
+      onClick={() => navigate(-1)}
+      style={{
+        background: 'none',
+        border:     'none',
+        cursor:     'pointer',
+        padding:    0,
+        color:      '#6e6e73',
+        fontSize:   '14px',
+        display:    'flex',
+        alignItems: 'center',
+        gap:        '6px',
+      }}
+      onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.6'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
+    >
+      &#8592; Back
+    </button>
+  );
+}

@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { db, getLatestRun, getTodaysSummary } = require('../db/db');
 const { getRemainingTokens } = require('../analysis/aiFilter');
+const { getTickerPrice } = require('../analysis/priceService');
 
 const DAILY_TOKEN_LIMIT = 50000;
 const router = Router();
@@ -194,6 +195,15 @@ router.get('/ticker/:symbol', (req, res) => {
 
 router.get('/runs', (req, res) => {
   res.json(getLastNRuns.all(10).map(shapeRun));
+});
+
+// ── GET /price/:symbol ────────────────────────────────────────────────────────
+
+router.get('/price/:symbol', async (req, res) => {
+  const symbol = req.params.symbol.toUpperCase();
+  const data = await getTickerPrice(symbol);
+  if (!data) return res.status(404).json({ error: `No price data for ${symbol}` });
+  res.json(data);
 });
 
 // ── GET /health ───────────────────────────────────────────────────────────────

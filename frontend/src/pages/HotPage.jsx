@@ -1,3 +1,25 @@
+import { useApi } from '@/hooks/useApi';
+import TickerGrid from '@/components/TickerGrid';
+
 export default function HotPage() {
-  return <h1>Hot Tickers</h1>;
+  const { data, loading } = useApi('/hot');
+
+  return (
+    <div>
+      <div className="mb-8">
+        <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+          Hot Tickers
+        </h1>
+        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+          High mentions + high price movement
+        </p>
+      </div>
+
+      <TickerGrid
+        tickers={data}
+        loading={loading}
+        emptyMessage="No hot tickers from the latest run yet."
+      />
+    </div>
+  );
 }

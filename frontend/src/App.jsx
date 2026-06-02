@@ -5,6 +5,7 @@ import HotPage from '@/pages/HotPage';
 import SleptOnPage from '@/pages/SleptOnPage';
 import GemsPage from '@/pages/GemsPage';
 import RecapPage from '@/pages/RecapPage';
+import TickerPage from '@/pages/TickerPage';
 
 export default function App() {
   return (
@@ -47,6 +48,14 @@ export default function App() {
           element={
             <Layout>
               <RecapPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/ticker/:symbol"
+          element={
+            <Layout>
+              <TickerPage />
             </Layout>
           }
         />
