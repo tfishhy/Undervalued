@@ -4,7 +4,7 @@ const Anthropic = require('@anthropic-ai/sdk');
 
 const MAX_TITLES_PER_CALL = 150;
 const MAX_HIDDEN_GEM_POSTS = 12;
-const DAILY_TOKEN_LIMIT = 50000;
+const DAILY_TOKEN_LIMIT = 75000;
 
 let dailyTokensUsed = 0;
 
