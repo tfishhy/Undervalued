@@ -1,10 +1,56 @@
-function App() {
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Layout from '@/components/Layout';
+import Dashboard from '@/pages/Dashboard';
+import HotPage from '@/pages/HotPage';
+import SleptOnPage from '@/pages/SleptOnPage';
+import GemsPage from '@/pages/GemsPage';
+import RecapPage from '@/pages/RecapPage';
+
+export default function App() {
   return (
-    <div>
-      <h1>RedditStocks</h1>
-      <p>Reddit stock sentiment scanner — coming soon.</p>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Layout>
+              <Dashboard />
+            </Layout>
+          }
+        />
+        <Route
+          path="/hot"
+          element={
+            <Layout>
+              <HotPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/slept-on"
+          element={
+            <Layout>
+              <SleptOnPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/gems"
+          element={
+            <Layout>
+              <GemsPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/recap"
+          element={
+            <Layout>
+              <RecapPage />
+            </Layout>
+          }
+        />
+      </Routes>
+    </BrowserRouter>
   );
 }
-
-export default App;
