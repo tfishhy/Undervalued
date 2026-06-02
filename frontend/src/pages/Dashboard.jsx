@@ -45,20 +45,28 @@ function changeLabel(change24h) {
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
+const STAT_STYLES = {
+  'Hot':      { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#b91c1c' },
+  'Slept-On': { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#1d4ed8' },
+  'Gems':     { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#92400e' },
+  'Last Run': { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#374151' },
+};
+
 function StatPill({ label, value }) {
+  const s = STAT_STYLES[label] ?? STAT_STYLES['Last Run'];
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px',
-      padding: '14px 28px',
-      background: '#ffffff',
-      borderRadius: '14px',
-      border: '1px solid rgba(0,0,0,0.07)',
-      minWidth: '100px',
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
+      padding: '14px 24px',
+      background: s.bg,
+      borderRadius: '12px',
+      border: `1px solid ${s.border}`,
+      minWidth: '90px',
     }}>
-      <span style={{ fontSize: '28px', fontWeight: 700, lineHeight: 1, color: '#1d1d1f' }}>
+      <span style={{ fontSize: '26px', fontWeight: 800, lineHeight: 1, color: s.num, letterSpacing: '-0.02em' }}>
         {value ?? '—'}
       </span>
-      <span style={{ fontSize: '11px', fontWeight: 500, color: '#6e6e73', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      <span style={{ fontSize: '10px', fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
         {label}
       </span>
     </div>
@@ -68,7 +76,7 @@ function StatPill({ label, value }) {
 function SectionTitle({ children, action }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '14px' }}>
-      <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#1d1d1f', margin: 0 }}>{children}</h2>
+      <h2 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0, letterSpacing: '-0.01em' }}>{children}</h2>
       {action}
     </div>
   );
@@ -96,14 +104,25 @@ function WatchlistPill({ sym, change24h, navigate }) {
       onClick={() => sym && navigate(`/ticker/${sym}`)}
       style={{
         display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0,
-        background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
-        borderRadius: '999px', padding: '8px 18px', cursor: 'pointer',
-        transition: 'box-shadow 0.12s',
+        background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)',
+        borderRadius: '999px', padding: '7px 16px', cursor: 'pointer',
+        transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+        transform: 'translateY(0)',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.08)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-2px)';
+        e.currentTarget.style.background = '#eaf0fb';
+        e.currentTarget.style.borderColor = 'rgba(99,141,210,0.25)';
+        e.currentTarget.style.boxShadow = '0 4px 12px rgba(99,141,210,0.15)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.background = '#ffffff';
+        e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)';
+        e.currentTarget.style.boxShadow = 'none';
+      }}
     >
-      <span style={{ fontSize: '14px', fontWeight: 700, color: '#1d1d1f' }}>{sym}</span>
+      <span style={{ fontSize: '13px', fontWeight: 700, color: '#1d1d1f' }}>{sym}</span>
       {str && (
         <span style={{ fontSize: '12px', fontWeight: 500, color: pos ? '#16a34a' : '#dc2626' }}>
           {str}
@@ -124,39 +143,57 @@ function TickerRow({ t, navigate }) {
     <div
       onClick={() => navigate(`/ticker/${t.ticker}`)}
       style={{
-        display: 'flex', alignItems: 'center', gap: '12px',
-        padding: '14px 16px',
-        borderRadius: '12px',
-        background: '#ffffff',
-        border: '1px solid rgba(0,0,0,0.06)',
+        display: 'flex', alignItems: 'center', gap: '10px',
+        padding: '9px 12px',
+        borderRadius: '10px',
+        background: 'transparent',
+        border: '1px solid transparent',
         borderLeft: `3px solid ${borderColor}`,
         cursor: 'pointer',
-        transition: 'box-shadow 0.12s',
+        transition: 'background 0.12s, transform 0.12s ease',
+        overflow: 'hidden',
+        minWidth: 0,
+        transform: 'translateX(0)',
       }}
-      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 2px 10px rgba(0,0,0,0.08)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = 'none'; }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = '#f7f7f5';
+        e.currentTarget.style.border = '1px solid rgba(0,0,0,0.08)';
+        e.currentTarget.style.borderLeft = `3px solid ${borderColor}`;
+        e.currentTarget.style.transform = 'translateX(3px)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = 'transparent';
+        e.currentTarget.style.border = '1px solid transparent';
+        e.currentTarget.style.borderLeft = `3px solid ${borderColor}`;
+        e.currentTarget.style.transform = 'translateX(0)';
+      }}
     >
-      <span style={{ fontSize: '15px', fontWeight: 700, color: '#1d1d1f', width: '60px', flexShrink: 0 }}>
+      <span style={{ fontSize: '14px', fontWeight: 700, color: '#1d1d1f', width: '64px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
         {t.ticker}
       </span>
-      {sentiment && (
-        <span style={{ background: sentiment.bg, color: sentiment.color, borderRadius: '999px', padding: '2px 10px', fontSize: '11px', fontWeight: 500, flexShrink: 0 }}>
-          {sentiment.label}
-        </span>
-      )}
-      <span style={{ flex: 1, fontSize: '13px', color: '#6e6e73', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>
-        {t.summary ?? 'No summary available'}
+      <span style={{ width: '72px', flexShrink: 0 }}>
+        {sentiment && (
+          <span style={{ background: sentiment.bg, color: sentiment.color, borderRadius: '999px', padding: '2px 10px', fontSize: '11px', fontWeight: 500 }}>
+            {sentiment.label}
+          </span>
+        )}
       </span>
-      {changeStr && (
-        <span style={{
-          flexShrink: 0, borderRadius: '999px', padding: '3px 10px',
-          fontSize: '12px', fontWeight: 600,
-          background: isPos ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
-          color:      isPos ? '#16a34a' : '#dc2626',
-        }}>
-          {changeStr}
-        </span>
-      )}
+      <span style={{ flex: 1, minWidth: 0 }} />
+      <span style={{ fontSize: '11px', color: '#c0c0c8', flexShrink: 0, width: '90px', textAlign: 'right' }}>
+        click to explore
+      </span>
+      <span style={{ width: '80px', flexShrink: 0, display: 'flex', justifyContent: 'flex-end' }}>
+        {changeStr && (
+          <span style={{
+            borderRadius: '999px', padding: '3px 10px',
+            fontSize: '12px', fontWeight: 600,
+            background: isPos ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
+            color:      isPos ? '#16a34a' : '#dc2626',
+          }}>
+            {changeStr}
+          </span>
+        )}
+      </span>
     </div>
   );
 }
@@ -222,91 +259,106 @@ export default function Dashboard() {
 
   if (loading) return <LoadingSpinner />;
 
+  const morningDone = data?.morning?.status === 'done';
+  const eveningDone = data?.evening?.status === 'done';
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '48px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
 
-      {/* ── SECTION 1+2: Header with inline stats ── */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#1d1d1f', margin: 0, letterSpacing: '-0.02em' }}>
-            What Reddit Is Watching
-          </h1>
-          <p style={{ fontSize: '14px', color: '#6e6e73', margin: 0 }}>
-            {today}{lastRunTime ? ` · Last run at ${lastRunTime}` : ''}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-          <StatPill label="Hot"       value={hotCount} />
-          <StatPill label="Slept-On"  value={sleptCount} />
-          <StatPill label="Gems"      value={gemCount} />
-          <StatPill label="Last Run"  value={lastRunTime ?? '—'} />
-        </div>
-      </div>
-
-      {/* ── SECTION 3: Watchlist ── */}
-      {watchlistItems.length > 0 && (
-        <div>
-          <SectionTitle>Watchlist</SectionTitle>
-          <p style={{ fontSize: '13px', color: '#6e6e73', marginTop: '-8px', marginBottom: '14px' }}>
-            Tickers worth watching based on today's activity
-          </p>
-          <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '8px' }}>
-            {watchlistItems.map((item, i) => {
-              const sym     = typeof item === 'string' ? item : (item.ticker ?? item.symbol);
-              const change  = typeof item === 'object' ? item.change24h : null;
-              return <WatchlistPill key={sym ?? i} sym={sym} change24h={change} navigate={navigate} />;
-            })}
+      {/* ── HEADER — stats + watchlist merged ── */}
+      <div style={{
+        background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
+        borderRadius: '16px', padding: '24px 28px',
+        display: 'flex', flexDirection: 'column', gap: '18px',
+      }}>
+        {/* Title row */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+          <div>
+            <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.03em' }}>
+              What Reddit Is Watching
+            </h1>
+            <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0' }}>
+              {today}{lastRunTime ? ` · Last run ${lastRunTime}` : ''}
+            </p>
+          </div>
+          {/* Pipeline badges inline */}
+          <div style={{ display: 'flex', gap: '6px' }}>
+            {[
+              { label: 'Morning', done: morningDone, run: data?.morning },
+              { label: 'Evening', done: eveningDone, run: data?.evening },
+            ].map(({ label, done, run }) => (
+              <span key={label} style={{
+                fontSize: '11px', fontWeight: 500, padding: '3px 10px', borderRadius: '999px',
+                background: done ? 'rgba(22,163,74,0.08)' : 'rgba(0,0,0,0.05)',
+                color:      done ? '#16a34a'               : '#9ca3af',
+              }}>
+                {label} {done ? '✓' : run ? run.status : '–'}
+              </span>
+            ))}
           </div>
         </div>
-      )}
 
-      {/* ── SECTION 4: Hot preview ── */}
-      <div>
-        <SectionTitle action={<ViewAllLink to="/hot" navigate={navigate} />}>
-          Hot Right Now
-        </SectionTitle>
-        {hotL ? <LoadingSpinner /> : (
-          hot && hot.length > 0
-            ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {hot.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
-              </div>
-            : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No hot tickers from the latest run yet.</p>
-        )}
-      </div>
+        {/* Stats + watchlist on same row */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <StatPill label="Hot"      value={hotCount} />
+          <StatPill label="Slept-On" value={sleptCount} />
+          <StatPill label="Gems"     value={gemCount} />
+          <StatPill label="Last Run" value={lastRunTime ?? '—'} />
 
-      {/* ── DIVIDER ── */}
-      <div style={{ height: '1px', background: 'rgba(0,0,0,0.06)' }} />
-
-      {/* ── SECTION 5: Slept-On preview ── */}
-      <div>
-        <SectionTitle action={<ViewAllLink to="/slept-on" navigate={navigate} />}>
-          Flying Under the Radar
-        </SectionTitle>
-        {sleptL ? <LoadingSpinner /> : (
-          slept && slept.length > 0
-            ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {slept.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
-              </div>
-            : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No slept-on tickers from the latest run yet.</p>
-        )}
-      </div>
-
-      {/* ── SECTION 6: Pipeline status ── */}
-      <div>
-        <SectionTitle>Pipeline Status</SectionTitle>
-        <div style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', borderRadius: '16px', padding: '0 20px' }}>
-          <RunStatusRow label="Morning Run" run={data?.morning} />
-          <RunStatusRow label="Evening Run" run={data?.evening} noBorder />
+          {watchlistItems.length > 0 && (
+            <>
+              <div style={{ width: '1px', height: '36px', background: 'rgba(0,0,0,0.08)', margin: '0 4px' }} />
+              {watchlistItems.map((item, i) => {
+                const sym    = typeof item === 'string' ? item : (item.ticker ?? item.symbol);
+                const change = typeof item === 'object' ? item.change24h : null;
+                return <WatchlistPill key={sym ?? i} sym={sym} change24h={change} navigate={navigate} />;
+              })}
+            </>
+          )}
         </div>
+      </div>
+
+      {/* ── HOT + SLEPT-ON side by side ── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+
+        <div style={{
+          background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
+          borderRadius: '16px', padding: '20px 22px',
+        }}>
+          <SectionTitle action={<ViewAllLink to="/hot" navigate={navigate} />}>
+            Hot Right Now
+          </SectionTitle>
+          {hotL ? <LoadingSpinner /> : (
+            hot && hot.length > 0
+              ? <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {hot.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
+                </div>
+              : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No hot tickers yet.</p>
+          )}
+        </div>
+
+        <div style={{
+          background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
+          borderRadius: '16px', padding: '20px 22px',
+        }}>
+          <SectionTitle action={<ViewAllLink to="/slept-on" navigate={navigate} />}>
+            Flying Under the Radar
+          </SectionTitle>
+          {sleptL ? <LoadingSpinner /> : (
+            slept && slept.length > 0
+              ? <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {slept.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
+                </div>
+              : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No slept-on tickers yet.</p>
+          )}
+        </div>
+
       </div>
 
       {/* ── FOOTER ── */}
-      <div style={{ paddingBottom: '32px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '24px' }}>
-        <p style={{ fontSize: '12px', color: '#9ca3af', margin: 0, textAlign: 'center' }}>
-          Data sourced from Reddit · Powered by Claude AI · Updates at 8:30 AM and 5:00 PM EDT
-        </p>
-      </div>
+      <p style={{ fontSize: '11px', color: '#d1d5db', margin: '4px 0 0', textAlign: 'center' }}>
+        Data sourced from Reddit · Powered by Claude AI · Updates at 8:30 AM and 5:00 PM EDT
+      </p>
 
     </div>
   );

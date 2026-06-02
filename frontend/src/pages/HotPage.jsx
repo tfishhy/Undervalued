@@ -11,7 +11,7 @@ export default function HotPage() {
           Hot Tickers
         </h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          High mentions + high price movement
+          Stocks that Reddit is talking about the most right now, paired with real price movement. These are the names getting the most attention today.
         </p>
       </div>
 

@@ -11,7 +11,7 @@ export default function SleptOnPage() {
           Slept-On
         </h1>
         <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Big moves Reddit hasn't noticed yet
+          Stocks making significant price moves that Reddit hasn't caught on to yet. Low chatter, real action. These are the ones flying under the radar.
         </p>
       </div>
 

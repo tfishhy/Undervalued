@@ -40,12 +40,12 @@ export default function NavBar() {
     <header
       className="sticky top-0 z-50 backdrop-blur-md"
       style={{
-        background:   'rgba(245,245,247,0.88)',
+        background:   'rgba(247,247,245,0.92)',
         borderBottom: '1px solid rgba(0,0,0,0.07)',
       }}
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between px-10 py-3">
-        <span style={{ fontSize: '16px', fontWeight: 700, color: '#1d1d1f', letterSpacing: '-0.02em' }}>
+        <span style={{ fontSize: '19px', fontWeight: 800, color: '#1d1d1f', letterSpacing: '-0.03em' }}>
           Undervalued
         </span>
 
