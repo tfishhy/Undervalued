@@ -150,14 +150,153 @@ export default function TickerPage() {
     : null;
   const priceStr = livePrice != null ? `$${livePrice.toFixed(2)}` : null;
 
+  const currentInterval = TIMEFRAMES[tfIndex].interval;
+  const chartSrc = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${currentInterval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
+
+  // ── Yahoo-only layout ──────────────────────────────────────────────────────
+  if (data.source === 'yahoo') {
+    const rv = fmt(data.relativeVolume);
+    const pick = data.convergencePick;
+    const pickKey = pick?.signalType?.toLowerCase() ?? '';
+    const PICK_SIGNAL_STYLES = {
+      convergence:       { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
+      contrarian:        { bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
+      'hidden momentum': { bg: '#ede9fe', color: '#6d28d9', border: '#8b5cf6' },
+      'genuine dd':      { bg: '#dcfce7', color: '#166534', border: '#22c55e' },
+      'early signal':    { bg: '#e0f2fe', color: '#0c4a6e', border: '#0ea5e9' },
+    };
+    const pickStyle = PICK_SIGNAL_STYLES[pickKey] ?? { bg: 'rgba(0,0,0,0.06)', color: '#6e6e73', border: '#d1d5db' };
+
+    return (
+      <div>
+        <BackBtn navigate={navigate} />
+
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '40px', marginTop: '28px' }}>
+
+          {/* LEFT */}
+          <div style={{ width: '45%', flexShrink: 0, paddingRight: '32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+
+            {/* Header */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+              <h1 style={{ fontSize: '34px', fontWeight: 700, color: '#1d1d1f', margin: 0 }}>
+                {data.ticker ?? symbol}
+              </h1>
+              {changeNum !== null && (
+                <span style={{
+                  background: isPositive ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
+                  color: isPositive ? '#16a34a' : '#dc2626',
+                  borderRadius: '999px', padding: '4px 14px', fontSize: '14px', fontWeight: 600,
+                }}>
+                  {changeStr}
+                </span>
+              )}
+            </div>
+
+            {/* Market data stats */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+              <StatCard label="Price"      value={priceLoading ? '...' : priceStr} />
+              <StatCard
+                label="24h Change"
+                value={priceLoading ? '...' : changeStr}
+                valueColor={changeNum !== null ? (isPositive ? '#16a34a' : '#dc2626') : undefined}
+              />
+              {rv !== null && (
+                <StatCard
+                  label="Relative Volume"
+                  value={`${rv.toFixed(1)}x`}
+                  valueColor="#6d28d9"
+                />
+              )}
+              <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />
+              <StatCard label="Volume"     value={priceLoading ? '...' : formatVolume(liveVolume)} />
+              {data.signalType && (
+                <StatCard label="Signal" value={
+                  data.signalType === 'most_active' ? 'Most Active'
+                  : data.signalType === 'day_gainer' || data.signalType === 'top_gainer' ? 'Top Gainer'
+                  : data.signalType
+                } valueColor="#6d28d9" />
+              )}
+            </div>
+
+            {/* Convergence pick card */}
+            {pick && (
+              <div style={{
+                padding: '18px 20px', borderRadius: '12px',
+                background: pickStyle.bg,
+                border: `1px solid ${pickStyle.border}`,
+                display: 'flex', flexDirection: 'column', gap: '8px',
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: pickStyle.color }}>
+                    Claude's Pick
+                  </span>
+                  <span style={{ fontSize: '11px', fontWeight: 500, background: 'rgba(0,0,0,0.06)', borderRadius: '999px', padding: '2px 8px', color: pickStyle.color }}>
+                    {pick.signalType}
+                  </span>
+                </div>
+                <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#1d1d1f', margin: 0 }}>
+                  {pick.reason}
+                </p>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  {[1,2,3].map(n => (
+                    <span key={n} style={{
+                      display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%',
+                      background: n <= (pick.confidence ?? 1) ? pickStyle.color : 'rgba(0,0,0,0.12)',
+                    }} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* No Reddit notice */}
+            <p style={{ fontSize: '13px', color: '#9ca3af', fontStyle: 'italic', margin: 0 }}>
+              This ticker has no Reddit coverage yet — showing market data only.
+            </p>
+
+          </div>
+
+          {/* RIGHT — chart */}
+          <div style={{ flex: 1, position: 'sticky', top: '88px', alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+              {TIMEFRAMES.map((tf, i) => {
+                const isActive = i === tfIndex;
+                return (
+                  <button key={tf.label} onClick={() => setTfIndex(i)} style={{
+                    background: isActive ? '#6366f1' : 'rgba(0,0,0,0.06)',
+                    color: isActive ? '#ffffff' : '#6e6e73',
+                    border: 'none', borderRadius: '999px', padding: '5px 13px',
+                    fontSize: '12px', fontWeight: 500, cursor: 'pointer',
+                    transition: 'background 0.15s, color 0.15s',
+                  }}>
+                    {tf.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ overflow: 'hidden', borderRadius: '16px', padding: '4px', background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)' }}>
+              <iframe
+                key={currentInterval}
+                src={chartSrc}
+                width="100%"
+                height="480"
+                style={{ border: 'none', borderRadius: '13px', display: 'block' }}
+                title={`${symbol} price chart`}
+              />
+            </div>
+          </div>
+
+        </div>
+      </div>
+    );
+  }
+
+  // ── Normal (Reddit + Yahoo) layout ────────────────────────────────────────
+
   const sentimentStyle = SENTIMENT_STYLES[data.sentiment?.toLowerCase()] ?? null;
   const signalCfg      = SIGNAL_CONFIG[data.signal?.toLowerCase()] ?? null;
   const bucketLabel    = data.bucket
     ? data.bucket.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     : null;
-
-  const currentInterval = TIMEFRAMES[tfIndex].interval;
-  const chartSrc = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${currentInterval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
 
   return (
     <div>

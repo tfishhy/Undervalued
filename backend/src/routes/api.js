@@ -64,6 +64,22 @@ const getMarketSignalByTicker = db.prepare(
    LIMIT 1`
 );
 
+const getMarketSignalByTickerLatest = db.prepare(
+  `SELECT ms.signal_type, ms.price, ms.change24h, ms.relative_volume, ms.market_cap
+   FROM market_signals ms
+   JOIN runs r ON r.id = ms.run_id
+   WHERE ms.ticker = ? AND r.status = 'done'
+   ORDER BY r.id DESC LIMIT 1`
+);
+
+const getConvergencePickByTicker = db.prepare(
+  `SELECT cp.reason, cp.signal_type, cp.confidence
+   FROM convergence_picks cp
+   JOIN runs r ON r.id = cp.run_id
+   WHERE cp.ticker = ? AND r.status = 'done'
+   ORDER BY r.id DESC LIMIT 1`
+);
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function shapeRun(row) {
@@ -172,7 +188,29 @@ router.get('/ticker/:symbol', (req, res) => {
   const row = getTickerRow.get(symbol);
 
   if (!row) {
-    return res.status(404).json({ error: `Ticker ${symbol} not found` });
+    // Fallback: ticker exists only in market_signals (Yahoo-only)
+    const signal = getMarketSignalByTickerLatest.get(symbol);
+    if (!signal) {
+      return res.status(404).json({ error: `Ticker ${symbol} not found` });
+    }
+
+    const pick = getConvergencePickByTicker.get(symbol);
+
+    return res.json({
+      ticker:         symbol,
+      source:         'yahoo',
+      mentionCount:   0,
+      sentiment:      null,
+      summary:        null,
+      bucket:         null,
+      change24h:      signal.change24h      ?? null,
+      relativeVolume: signal.relative_volume ?? null,
+      signalType:     signal.signal_type    ?? null,
+      marketCap:      signal.market_cap     ?? null,
+      convergencePick: pick
+        ? { reason: pick.reason, signalType: pick.signal_type, confidence: pick.confidence }
+        : null,
+    });
   }
 
   const pattern = `%${symbol}%`;
@@ -188,6 +226,7 @@ router.get('/ticker/:symbol', (req, res) => {
   }));
 
   const signal = getMarketSignalByTicker.get(row.run_id, symbol);
+  const pick   = getConvergencePickByTicker.get(symbol);
 
   res.json({
     ticker:            row.ticker,
@@ -200,6 +239,9 @@ router.get('/ticker/:symbol', (req, res) => {
     inYahooMostActive: signal ? (signal.signal_type === 'most_active' || signal.signal_type === 'both') : false,
     relativeVolume:    signal?.relative_volume ?? null,
     marketCap:         signal?.market_cap      ?? null,
+    convergencePick:   pick
+      ? { reason: pick.reason, signalType: pick.signal_type, confidence: pick.confidence }
+      : null,
     posts,
   });
 });
