@@ -132,10 +132,16 @@ export default function TickerPage() {
     );
   }
 
-  const livePrice     = fmt(priceData?.price);
-  const liveChange    = fmt(priceData?.change24h);
-  const liveVolume    = priceData?.volume;
-  const liveMarketCap = priceData?.marketCap;
+  const livePrice       = fmt(priceData?.price);
+  const liveChange      = fmt(priceData?.change24h);
+  const liveVolume      = priceData?.volume;
+  const liveMarketCap   = priceData?.marketCap;
+  const longName        = priceData?.longName ?? null;
+  const description     = priceData?.description ?? null;
+  const sector          = priceData?.sector ?? null;
+  const industry        = priceData?.industry ?? null;
+  const website         = priceData?.website ?? null;
+  const employees       = priceData?.employees ?? null;
 
   const changeNum  = liveChange ?? fmt(data.change24h);
   const isPositive = changeNum !== null && changeNum >= 0;
@@ -341,6 +347,75 @@ export default function TickerPage() {
         </div>{/* end right */}
 
       </div>
+
+      {/* ABOUT SECTION */}
+      {!priceLoading && (longName || description) && (
+        <div
+          style={{
+            marginTop:    '36px',
+            padding:      '28px 32px',
+            background:   '#ffffff',
+            border:       '1px solid rgba(0,0,0,0.07)',
+            borderRadius: '16px',
+          }}
+        >
+          <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#1d1d1f', margin: '0 0 16px' }}>
+            About {longName ?? data.ticker ?? symbol}
+          </h2>
+
+          {description && (
+            <p style={{ fontSize: '14px', lineHeight: 1.75, color: '#3a3a3c', margin: '0 0 20px' }}>
+              {description}
+            </p>
+          )}
+
+          {(sector || industry || website || employees) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '16px' }}>
+              {sector && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                    Sector
+                  </span>
+                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{sector}</span>
+                </div>
+              )}
+              {industry && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                    Industry
+                  </span>
+                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{industry}</span>
+                </div>
+              )}
+              {employees && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                    Employees
+                  </span>
+                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{employees.toLocaleString()}</span>
+                </div>
+              )}
+              {website && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
+                    Website
+                  </span>
+                  <a
+                    href={website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ fontSize: '14px', fontWeight: 500, color: '#6366f1', textDecoration: 'none' }}
+                    onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
+                  >
+                    {website.replace(/^https?:\/\//, '')}
+                  </a>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
