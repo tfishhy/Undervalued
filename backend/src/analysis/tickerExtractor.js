@@ -75,4 +75,23 @@ function countTickerMentions(posts) {
   );
 }
 
-module.exports = { loadTickers, extractTickers, extractTickersFromPost, countTickerMentions };
+/**
+ * Returns a flat array of one object per ticker per post.
+ * Useful when you need the source subreddit to travel with each mention.
+ * Does not aggregate — a ticker appearing in 5 posts produces 5 objects.
+ */
+function buildMentionObjects(posts) {
+  const mentions = [];
+  for (const post of posts) {
+    for (const ticker of extractTickersFromPost(post)) {
+      mentions.push({
+        ticker,
+        postId:    post.id,
+        subreddit: post.subreddit ?? null,
+      });
+    }
+  }
+  return mentions;
+}
+
+module.exports = { loadTickers, extractTickers, extractTickersFromPost, countTickerMentions, buildMentionObjects };

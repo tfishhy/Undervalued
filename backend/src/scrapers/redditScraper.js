@@ -5,7 +5,7 @@ const REDDIT_BASE = 'https://www.reddit.com';
 const BLOCKED_AUTHORS = new Set(['AutoModerator', 'VisualMod']);
 
 async function fetchSubredditPosts(subreddit, limit = 100) {
-  const url = `${ARCTIC_SHIFT_BASE}?subreddit=${subreddit}&limit=${limit}&sort=desc&after=2d`;
+  const url = `${ARCTIC_SHIFT_BASE}?subreddit=${subreddit}&limit=${limit}&sort=desc&after=3d`;
 
   try {
     const response = await axios.get(url, {

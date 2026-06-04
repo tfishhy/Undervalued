@@ -1,5 +1,5 @@
 const { Router } = require('express');
-const { db, getLatestRun, getTodaysSummary } = require('../db/db');
+const { db, getLatestRun, getTodaysSummary, getMarketSignalsByRun, getLatestConvergencePicks } = require('../db/db');
 const { getRemainingTokens } = require('../analysis/aiFilter');
 const { getTickerPrice } = require('../analysis/priceService');
 
@@ -55,6 +55,13 @@ const getPostsByTicker = db.prepare(
      AND p.run_id = ?
    ORDER BY p.num_comments DESC
    LIMIT 10`
+);
+
+const getMarketSignalByTicker = db.prepare(
+  `SELECT signal_type, price, change24h, relative_volume, market_cap
+   FROM market_signals
+   WHERE run_id = ? AND ticker = ?
+   LIMIT 1`
 );
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -180,15 +187,78 @@ router.get('/ticker/:symbol', (req, res) => {
     flair:       p.flair,
   }));
 
+  const signal = getMarketSignalByTicker.get(row.run_id, symbol);
+
   res.json({
-    ticker:       row.ticker,
-    mentionCount: row.mention_count,
-    change24h:    row.price_change ?? null,
-    bucket:       row.bucket ?? null,
-    sentiment:    row.sentiment ?? null,
-    summary:      row.ai_summary ?? null,
+    ticker:            row.ticker,
+    mentionCount:      row.mention_count,
+    change24h:         row.price_change ?? null,
+    bucket:            row.bucket ?? null,
+    sentiment:         row.sentiment ?? null,
+    summary:           row.ai_summary ?? null,
+    inYahooGainers:    signal ? (signal.signal_type === 'day_gainer' || signal.signal_type === 'both') : false,
+    inYahooMostActive: signal ? (signal.signal_type === 'most_active' || signal.signal_type === 'both') : false,
+    relativeVolume:    signal?.relative_volume ?? null,
+    marketCap:         signal?.market_cap      ?? null,
     posts,
   });
+});
+
+// ── GET /upcoming ─────────────────────────────────────────────────────────────
+
+router.get('/upcoming', (req, res) => {
+  const runId = latestRunId();
+  if (!runId) return res.json([]);
+  res.json(getTickersByRunAndBucket.all(runId, 'up_and_coming').map(shapeTicker));
+});
+
+// ── GET /market-signals ───────────────────────────────────────────────────────
+
+router.get('/market-signals', (req, res) => {
+  try {
+    const runId = latestRunId();
+    if (!runId) return res.json([]);
+
+    const signals = getMarketSignalsByRun(runId);
+    res.json(signals.map(s => ({
+      ticker:         s.ticker,
+      signalType:     s.signal_type,
+      price:          s.price          ?? null,
+      change24h:      s.change24h      ?? null,
+      volume:         s.volume         ?? null,
+      avgVolume:      s.avg_volume     ?? null,
+      relativeVolume: s.relative_volume ?? null,
+      marketCap:      s.market_cap     ?? null,
+      fetchedAt:      s.fetched_at,
+    })));
+  } catch (err) {
+    console.error('[api] /market-signals error:', err.message);
+    res.json([]);
+  }
+});
+
+// ── GET /convergence ──────────────────────────────────────────────────────
+
+router.get('/convergence', (req, res) => {
+  try {
+    const picks = getLatestConvergencePicks();
+    res.json(picks.map(p => ({
+      ticker:         p.ticker,
+      reason:         p.reason,
+      signalType:     p.signal_type,
+      confidence:     p.confidence,
+      createdAt:      p.created_at,
+      runCompletedAt: p.run_completed_at,
+      mentionCount:   p.mention_count   ?? null,
+      change24h:      p.change24h       ?? p.price_change ?? null,
+      sentiment:      p.sentiment       ?? null,
+      price:          p.price           ?? null,
+      relativeVolume: p.relative_volume ?? null,
+    })));
+  } catch (err) {
+    console.error('[api] /convergence error:', err.message);
+    res.json([]);
+  }
 });
 
 // ── GET /runs ─────────────────────────────────────────────────────────────────

@@ -90,7 +90,7 @@ async function analyzeHiddenGems(posts) {
   trackTokens(response.usage);
 
   const rawText = response.content[0]?.text?.trim() ?? '[]';
-  const raw = stripCodeFences(rawText);
+  const raw = rawText.replace(/```json\n?/gi, '').replace(/```\n?/g, '').trim();
 
   let analyses;
   try {

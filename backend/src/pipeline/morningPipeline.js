@@ -1,12 +1,15 @@
 require('dotenv').config({ path: require('path').join(__dirname, '../../../.env') });
 
 const { fetchSubredditPosts } = require('../scrapers/redditScraper');
-const { loadTickers, countTickerMentions } = require('../analysis/tickerExtractor');
+const { loadTickers, countTickerMentions, extractTickersFromPost } = require('../analysis/tickerExtractor');
 const { getPrices } = require('../analysis/priceService');
+const { runYahooScanner } = require('../scrapers/yahooScanner');
+const { enrichTickers } = require('../analysis/tickerEnrichment');
 const { scoreTickers } = require('../scoring/scoringEngine');
-const { filterHiddenGemPosts, getRemainingTokens } = require('../analysis/aiFilter');
+const { filterHiddenGemPosts, getRemainingTokens, resetDailyTokens } = require('../analysis/aiFilter');
 const { analyzeHiddenGems } = require('../analysis/aiAnalyzer');
 const { analyzeSentiment } = require('../analysis/sentimentAnalyzer');
+const { analyzeConvergence } = require('../analysis/convergenceAnalyzer');
 const {
   db,
   createRun,
@@ -14,9 +17,11 @@ const {
   failRun,
   insertPost,
   upsertTickerMention,
+  insertMarketSignals,
+  insertConvergencePicks,
 } = require('../db/db');
 
-const SUBREDDITS = ['wallstreetbets', 'stocks', 'investing', 'pennystocks'];
+const SUBREDDITS = ['wallstreetbets', 'stocks', 'investing', 'pennystocks', 'SecurityAnalysis', 'ValueInvesting'];
 const DAILY_TOKEN_LIMIT = 50000;
 
 function sleep(ms) {
@@ -33,6 +38,7 @@ const updateTickerDetails = db.prepare(`
 `);
 
 async function runMorningPipeline() {
+  resetDailyTokens();
   let runId;
 
   try {
@@ -75,13 +81,57 @@ async function runMorningPipeline() {
     const priceMap = await getPrices(tickerList);
     console.log(`[pipeline] Priced ${priceMap.size} tickers`);
 
+    // ── Step 4b: Yahoo market signals ─────────────────────────────────────────
+    const marketSignals = await runYahooScanner();
+    console.log(`[pipeline] Yahoo scanner returned ${marketSignals.length} signals`);
+
+    if (marketSignals.length > 0) {
+      try {
+        insertMarketSignals(runId, marketSignals);
+      } catch (err) {
+        console.error('[pipeline] Failed to save market signals:', err.message);
+      }
+    }
+
+    // ── Step 4c: Enrich tickers ───────────────────────────────────────────────
+    // Build subreddit map and price-enriched mention objects for the classifier
+    const tickerSubredditMap = {};
+    for (const post of allPosts) {
+      if (!post.subreddit) continue;
+      for (const ticker of extractTickersFromPost(post)) {
+        if (!(ticker in mentionCounts)) continue;
+        if (!tickerSubredditMap[ticker]) tickerSubredditMap[ticker] = new Set();
+        tickerSubredditMap[ticker].add(post.subreddit);
+      }
+    }
+
+    const mentions = Object.entries(mentionCounts).map(([ticker, count]) => {
+      const priceData = priceMap.get(ticker);
+      return {
+        ticker,
+        count,
+        subreddits: tickerSubredditMap[ticker] ?? new Set(),
+        price:     priceData?.price     ?? null,
+        change24h: priceData?.change24h ?? null,
+        volume:    priceData?.volume    ?? null,
+      };
+    });
+
+    const enrichedTickers = enrichTickers(mentions, marketSignals);
+    console.log(`[pipeline] Enriched ${enrichedTickers.length} tickers`);
+
     // ── Step 5: Score tickers ─────────────────────────────────────────────────
-    const { hot: hotBucket, sleptOn: sleptOnBucket, hiddenGem: hiddenGemBucket } =
-      scoreTickers(mentionCounts, priceMap);
+    const {
+      hot: hotBucket,
+      sleptOn: sleptOnBucket,
+      hiddenGem: hiddenGemBucket,
+      upAndComing: upAndComingBucket,
+    } = scoreTickers(mentionCounts, priceMap, allPosts, enrichedTickers);
     console.log(
       `[pipeline] Hot: ${hotBucket.length}, ` +
       `Slept-on: ${sleptOnBucket.length}, ` +
-      `Hidden gem candidates: ${hiddenGemBucket.length}`
+      `Hidden gem candidates: ${hiddenGemBucket.length}, ` +
+      `Up-and-coming: ${upAndComingBucket.length}`
     );
 
     // ── Step 6: AI filter (hidden gems) ──────────────────────────────────────
@@ -104,11 +154,10 @@ async function runMorningPipeline() {
       hiddenGemAnalysis.map(r => [r.ticker, r])
     );
 
-    // All scored tickers across every bucket
+    // Hot and slept-on tickers
     const allScoredTickers = [
       ...hotBucket,
       ...sleptOnBucket,
-      ...hiddenGemBucket,
     ];
 
     // Deduplicate — a ticker can appear in multiple buckets; keep first occurrence
@@ -137,6 +186,44 @@ async function runMorningPipeline() {
       );
     }
 
+    // Save hidden gem tickers separately
+    for (const item of hiddenGemBucket) {
+      if (seen.has(item.ticker)) continue;
+      seen.add(item.ticker);
+      upsertTickerMention(runId, item.ticker, item.mentionCount);
+      updateTickerDetails.run(
+        item.change24h ?? null,
+        'hidden_gem',
+        null,
+        null,
+        runId,
+        item.ticker,
+      );
+    }
+
+    // Save up_and_coming tickers (new classifier bucket) for tickers not
+    // already persisted by the legacy scoring pass above
+    for (const item of upAndComingBucket) {
+      if (seen.has(item.ticker)) continue;
+      seen.add(item.ticker);
+      upsertTickerMention(runId, item.ticker, item.mentionCount);
+      updateTickerDetails.run(
+        item.change24h ?? null,
+        'up_and_coming',
+        null,
+        null,
+        runId,
+        item.ticker,
+      );
+    }
+
+    // ── Step 9b: Convergence analysis ───────────────────────────────────────
+    const convergencePicks = await analyzeConvergence(enrichedTickers, hotBucket, sleptOnBucket);
+    if (convergencePicks.length > 0) {
+      insertConvergencePicks(runId, convergencePicks);
+    }
+    console.log(`[pipeline] Convergence picks: ${convergencePicks.length} tickers selected`);
+
     completeRun(runId, allPosts.length);
     console.log(`[pipeline] Pipeline complete — run ID: ${runId}`);
 
@@ -149,6 +236,8 @@ async function runMorningPipeline() {
       hot: hotBucket,
       sleptOn: sleptOnBucket,
       hiddenGems: hiddenGemAnalysis,
+      upAndComing: upAndComingBucket,
+      marketSignals,
       tokensUsed: DAILY_TOKEN_LIMIT - getRemainingTokens(),
     };
   } catch (err) {
