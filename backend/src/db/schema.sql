@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS ticker_mentions (
   run_id INTEGER NOT NULL,
   ticker TEXT NOT NULL,
   mention_count INTEGER DEFAULT 0,
+  price REAL,                    -- absolute price at run time
   price_change REAL,             -- 24hr % change, added later
   bucket TEXT,                   -- 'hot', 'slept_on', 'hidden_gem', 'up_and_coming'
   ai_summary TEXT,               -- Claude's analysis
@@ -66,6 +67,26 @@ CREATE TABLE IF NOT EXISTS convergence_picks (
   confidence INTEGER,
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (run_id) REFERENCES runs(id)
+);
+
+-- Simulation portfolios (seeded once on startup)
+CREATE TABLE IF NOT EXISTS simulations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  config TEXT NOT NULL,   -- JSON: { type, pickCount }
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- One row per ticker per day per simulation (no selling, held indefinitely)
+CREATE TABLE IF NOT EXISTS simulation_holdings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sim_id INTEGER NOT NULL,
+  run_date TEXT NOT NULL,       -- YYYY-MM-DD
+  ticker TEXT NOT NULL,
+  shares REAL NOT NULL,
+  price_at_buy REAL NOT NULL,
+  cost_basis REAL NOT NULL,     -- shares * price_at_buy
+  FOREIGN KEY (sim_id) REFERENCES simulations(id)
 );
 
 -- Daily combined recap

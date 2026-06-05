@@ -20,7 +20,6 @@ const {
   insertMarketSignals,
   insertConvergencePicks,
 } = require('../db/db');
-
 const SUBREDDITS = ['wallstreetbets', 'stocks', 'investing', 'pennystocks', 'SecurityAnalysis', 'ValueInvesting'];
 const DAILY_TOKEN_LIMIT = 50000;
 
@@ -30,7 +29,8 @@ function sleep(ms) {
 
 const updateTickerDetails = db.prepare(`
   UPDATE ticker_mentions
-  SET price_change = ?,
+  SET price        = ?,
+      price_change = ?,
       bucket       = ?,
       ai_summary   = ?,
       sentiment    = ?
@@ -161,6 +161,7 @@ async function runEveningPipeline() {
       const gem       = hiddenGemByTicker.get(item.ticker);
 
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         item.bucket,
         gem?.summary ?? sentiment?.summary ?? null,
@@ -176,6 +177,7 @@ async function runEveningPipeline() {
       seen.add(item.ticker);
       upsertTickerMention(runId, item.ticker, item.mentionCount);
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         'hidden_gem',
         null,
@@ -191,6 +193,7 @@ async function runEveningPipeline() {
       seen.add(item.ticker);
       upsertTickerMention(runId, item.ticker, item.mentionCount);
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         'up_and_coming',
         null,
