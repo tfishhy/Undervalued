@@ -84,8 +84,8 @@ function GemCard({ gem, navigate }) {
           )}
           {changeStr && (
             <span style={{
-              background:   isPos ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
-              color:        isPos ? '#16a34a' : '#dc2626',
+              background:   isPos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
+              color:        isPos ? '#22c55e' : '#ef4444',
               borderRadius: '999px', padding: '3px 10px',
               fontSize: '12px', fontWeight: 600,
             }}>

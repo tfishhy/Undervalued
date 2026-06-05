@@ -8,7 +8,7 @@ const SENTIMENT_STYLES = {
 };
 
 const SIGNAL_CONFIG = {
-  confirmed: { icon: '✓', label: 'confirmed', color: '#16a34a' },
+  confirmed: { icon: '✓', label: 'confirmed', color: '#22c55e' },
   emerging:  { icon: '↑', label: 'emerging',  color: '#2563eb' },
   faded:     { icon: '↓', label: 'faded',      color: '#9ca3af' },
 };
@@ -120,7 +120,7 @@ export default function TickerCard({
           <span
             className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
             style={{
-              background: isPositive ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
+              background: isPositive ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
               color:      isPositive ? 'var(--bullish)' : 'var(--bearish)',
             }}
           >

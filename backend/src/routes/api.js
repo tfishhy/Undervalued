@@ -24,10 +24,13 @@ const getLatestDoneRun = db.prepare(
 );
 
 const getTickersByRunAndBucket = db.prepare(
-  `SELECT ticker, mention_count, price_change, bucket, ai_summary, sentiment
-   FROM ticker_mentions
-   WHERE run_id = ? AND bucket = ?
-   ORDER BY mention_count DESC`
+  `SELECT tm.ticker, tm.mention_count, tm.price_change, tm.bucket,
+          tm.ai_summary, tm.sentiment,
+          ms.relative_volume, ms.signal_type
+   FROM ticker_mentions tm
+   LEFT JOIN market_signals ms ON tm.ticker = ms.ticker AND ms.run_id = tm.run_id
+   WHERE tm.run_id = ? AND tm.bucket = ?
+   ORDER BY tm.mention_count DESC`
 );
 
 const getAllTickersByRun = db.prepare(
@@ -96,12 +99,14 @@ function shapeRun(row) {
 
 function shapeTicker(row) {
   return {
-    ticker:       row.ticker,
-    mentionCount: row.mention_count,
-    change24h:    row.price_change ?? null,
-    bucket:       row.bucket ?? null,
-    sentiment:    row.sentiment ?? null,
-    summary:      row.ai_summary ?? null,
+    ticker:         row.ticker,
+    mentionCount:   row.mention_count,
+    change24h:      row.price_change    ?? null,
+    bucket:         row.bucket          ?? null,
+    sentiment:      row.sentiment       ?? null,
+    summary:        row.ai_summary      ?? null,
+    relativeVolume: row.relative_volume ?? null,
+    signalType:     row.signal_type     ?? null,
   };
 }
 

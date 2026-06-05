@@ -12,7 +12,7 @@ const SENTIMENT_STYLES = {
 };
 
 const SIGNAL_CONFIG = {
-  confirmed: { icon: '✓', label: 'confirmed', color: '#16a34a' },
+  confirmed: { icon: '✓', label: 'confirmed', color: '#22c55e' },
   emerging:  { icon: '↑', label: 'emerging',  color: '#2563eb' },
   faded:     { icon: '↓', label: 'faded',      color: '#9ca3af' },
 };
@@ -183,8 +183,8 @@ export default function TickerPage() {
               </h1>
               {changeNum !== null && (
                 <span style={{
-                  background: isPositive ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
-                  color: isPositive ? '#16a34a' : '#dc2626',
+                  background: isPositive ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
+                  color: isPositive ? '#22c55e' : '#ef4444',
                   borderRadius: '999px', padding: '4px 14px', fontSize: '14px', fontWeight: 600,
                 }}>
                   {changeStr}
@@ -198,7 +198,7 @@ export default function TickerPage() {
               <StatCard
                 label="24h Change"
                 value={priceLoading ? '...' : changeStr}
-                valueColor={changeNum !== null ? (isPositive ? '#16a34a' : '#dc2626') : undefined}
+                valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
               />
               {rv !== null && (
                 <StatCard
@@ -333,7 +333,7 @@ export default function TickerPage() {
             <StatCard
               label="24h Change"
               value={priceLoading ? '...' : changeStr}
-              valueColor={changeNum !== null ? (isPositive ? '#16a34a' : '#dc2626') : undefined}
+              valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
             />
             <StatCard label="Mentions"   value={data.mentionCount?.toString()} />
             <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />

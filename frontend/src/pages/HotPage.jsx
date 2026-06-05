@@ -48,7 +48,7 @@ function PriceChangePill({ change24h }) {
     <span
       className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
       style={{
-        background: pos ? 'rgba(22,163,74,0.10)' : 'rgba(220,38,38,0.10)',
+        background: pos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
         color:      pos ? 'var(--bullish)' : 'var(--bearish)',
       }}
     >
