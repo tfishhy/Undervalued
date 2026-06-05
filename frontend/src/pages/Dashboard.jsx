@@ -86,7 +86,7 @@ function ViewAllLink({ to, navigate }) {
   return (
     <button
       onClick={() => navigate(to)}
-      style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', color: '#6366f1', fontWeight: 500, padding: 0 }}
+        style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '13px', color: 'var(--brand)', fontWeight: 500, padding: 0 }}
       onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
       onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
     >
@@ -122,9 +122,9 @@ function WatchlistPill({ sym, change24h, navigate }) {
         e.currentTarget.style.boxShadow = 'none';
       }}
     >
-      <span style={{ fontSize: '13px', fontWeight: 700, color: '#1d1d1f' }}>{sym}</span>
+        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>{sym}</span>
       {str && (
-        <span style={{ fontSize: '12px', fontWeight: 500, color: pos ? '#22c55e' : '#ef4444' }}>
+        <span style={{ fontSize: '12px', fontWeight: 500, color: pos ? 'var(--bullish)' : 'var(--bearish)' }}>
           {str}
         </span>
       )}
@@ -188,7 +188,7 @@ function TickerRow({ t, navigate }) {
             borderRadius: '999px', padding: '3px 10px',
             fontSize: '12px', fontWeight: 600,
             background: isPos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-            color:      isPos ? '#22c55e' : '#ef4444',
+            color:      isPos ? 'var(--bullish)' : 'var(--bearish)',
           }}>
             {changeStr}
           </span>
@@ -263,7 +263,7 @@ export default function Dashboard() {
   const eveningDone = data?.evening?.status === 'done';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
 
       {/* ── HEADER — stats + watchlist merged ── */}
       <div style={{
@@ -319,7 +319,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── HOT + SLEPT-ON side by side ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '20px' }}>
 
         <div style={{
           background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
@@ -333,7 +333,7 @@ export default function Dashboard() {
               ? <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {hot.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
                 </div>
-              : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No hot tickers yet.</p>
+              : <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>No hot tickers yet.</p>
           )}
         </div>
 
@@ -349,7 +349,7 @@ export default function Dashboard() {
               ? <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {slept.slice(0, 5).map(t => <TickerRow key={t.ticker} t={t} navigate={navigate} />)}
                 </div>
-              : <p style={{ fontSize: '14px', color: '#6e6e73' }}>No slept-on tickers yet.</p>
+              : <p style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>No slept-on tickers yet.</p>
           )}
         </div>
 

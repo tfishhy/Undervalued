@@ -41,7 +41,7 @@ function GemCard({ gem, navigate }) {
       style={{
         background:   '#ffffff',
         border:       '1px solid rgba(0,0,0,0.07)',
-        borderRadius: '18px',
+        borderRadius: '16px',
         padding:      '24px',
         boxShadow:    '0 1px 4px rgba(0,0,0,0.05)',
         cursor:       gem.ticker ? 'pointer' : 'default',
@@ -56,11 +56,11 @@ function GemCard({ gem, navigate }) {
       {/* TOP ROW */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '20px', fontWeight: 700, color: gem.ticker ? '#1d1d1f' : '#9ca3af' }}>
+          <span style={{ fontSize: '20px', fontWeight: 700, color: gem.ticker ? 'var(--text-primary)' : '#9ca3af' }}>
             {gem.ticker ?? 'No Ticker'}
           </span>
           {gem.subreddit && (
-            <span style={{ background: 'rgba(0,0,0,0.05)', color: '#6e6e73', borderRadius: '999px', padding: '2px 10px', fontSize: '11px', fontWeight: 500 }}>
+            <span style={{ background: 'rgba(0,0,0,0.05)', color: 'var(--text-secondary)', borderRadius: '999px', padding: '2px 10px', fontSize: '11px', fontWeight: 500 }}>
               r/{gem.subreddit}
             </span>
           )}
@@ -85,7 +85,7 @@ function GemCard({ gem, navigate }) {
           {changeStr && (
             <span style={{
               background:   isPos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-              color:        isPos ? '#22c55e' : '#ef4444',
+              color:        isPos ? 'var(--bullish)' : 'var(--bearish)',
               borderRadius: '999px', padding: '3px 10px',
               fontSize: '12px', fontWeight: 600,
             }}>
@@ -105,10 +105,10 @@ function GemCard({ gem, navigate }) {
       {/* AI SUMMARY */}
       {gem.summary && (
         <div style={{ background: '#f9f9fb', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 600, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--brand)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             AI Summary
           </span>
-          <p style={{ fontSize: '14px', lineHeight: 1.7, color: '#6e6e73', margin: 0 }}>
+          <p style={{ fontSize: '14px', lineHeight: 1.7, color: 'var(--text-secondary)', margin: 0 }}>
             {gem.summary}
           </p>
         </div>
@@ -142,7 +142,7 @@ function GemCard({ gem, navigate }) {
             </span>
           )}
           {gem.mentionCount != null && (
-            <span style={{ fontSize: '12px', color: '#9ca3af' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
               {gem.mentionCount} mentions
             </span>
           )}
@@ -154,7 +154,7 @@ function GemCard({ gem, navigate }) {
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            style={{ fontSize: '13px', fontWeight: 500, color: '#6366f1', textDecoration: 'none' }}
+            style={{ fontSize: '13px', fontWeight: 500, color: 'var(--brand)', textDecoration: 'none' }}
             onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
             onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
           >
@@ -189,10 +189,10 @@ export default function GemsPage() {
 
       {/* HEADER */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#1d1d1f', margin: 0, letterSpacing: '-0.02em' }}>
+        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
           Hidden Gems
         </h1>
-        <p style={{ fontSize: '14px', color: '#6e6e73', margin: 0 }}>
+        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
           Posts where the AI found a real investment argument worth reading. Not just hype or memes. These are the ones with actual reasoning behind them.
         </p>
       </div>

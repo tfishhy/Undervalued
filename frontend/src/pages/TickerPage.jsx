@@ -262,8 +262,8 @@ export default function TickerPage() {
                 const isActive = i === tfIndex;
                 return (
                   <button key={tf.label} onClick={() => setTfIndex(i)} style={{
-                    background: isActive ? '#6366f1' : 'rgba(0,0,0,0.06)',
-                    color: isActive ? '#ffffff' : '#6e6e73',
+                    background: isActive ? 'var(--brand)' : 'rgba(0,0,0,0.06)',
+                    color: isActive ? '#ffffff' : 'var(--text-secondary)',
                     border: 'none', borderRadius: '999px', padding: '5px 13px',
                     fontSize: '12px', fontWeight: 500, cursor: 'pointer',
                     transition: 'background 0.15s, color 0.15s',
@@ -352,11 +352,11 @@ export default function TickerPage() {
                   style={{
                     background:    'none',
                     border:        'none',
-                    borderBottom:  i === activeTab ? '2px solid #6366f1' : '2px solid transparent',
+                    borderBottom:  i === activeTab ? '2px solid var(--brand)' : '2px solid transparent',
                     padding:       '10px 16px',
                     fontSize:      '14px',
                     fontWeight:    i === activeTab ? 600 : 400,
-                    color:         i === activeTab ? '#6366f1' : '#6e6e73',
+                    color:         i === activeTab ? 'var(--brand)' : 'var(--text-secondary)',
                     cursor:        'pointer',
                     marginBottom:  '-1px',
                     transition:    'color 0.15s',
@@ -390,7 +390,7 @@ export default function TickerPage() {
                         <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
                           Key Theme
                         </span>
-                        <span style={{ fontSize: '14px', fontWeight: 500, color: '#6366f1' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--brand)' }}>
                           {data.keyTheme}
                         </span>
                       </div>
@@ -417,7 +417,7 @@ export default function TickerPage() {
                         href={`https://www.reddit.com/search/?q=${encodeURIComponent(symbol)}&type=link&sort=top`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{ display: 'inline-block', marginTop: '12px', fontSize: '13px', color: '#6366f1', textDecoration: 'none' }}
+                        style={{ display: 'inline-block', marginTop: '12px', fontSize: '13px', color: 'var(--brand)', textDecoration: 'none' }}
                         onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
                         onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
                       >
@@ -446,8 +446,8 @@ export default function TickerPage() {
                   key={tf.label}
                   onClick={() => setTfIndex(i)}
                   style={{
-                    background:   isActive ? '#6366f1' : 'rgba(0,0,0,0.06)',
-                    color:        isActive ? '#ffffff' : '#6e6e73',
+                    background:   isActive ? 'var(--brand)' : 'rgba(0,0,0,0.06)',
+                    color:        isActive ? '#ffffff' : 'var(--text-secondary)',
                     border:       'none',
                     borderRadius: '999px',
                     padding:      '5px 13px',
@@ -543,7 +543,7 @@ export default function TickerPage() {
                     href={website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ fontSize: '14px', fontWeight: 500, color: '#6366f1', textDecoration: 'none' }}
+                    style={{ fontSize: '14px', fontWeight: 500, color: 'var(--brand)', textDecoration: 'none' }}
                     onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
                   >

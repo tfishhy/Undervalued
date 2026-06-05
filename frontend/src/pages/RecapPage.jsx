@@ -59,7 +59,7 @@ function RichText({ text }) {
         const isTicker = /^[A-Z]{2,5}$/.test(part);
         const isPct    = /^[+-]?\d+\.?\d*%$/.test(part);
         if (isTicker || isPct) {
-          return <strong key={i} style={{ color: '#1d1d1f', fontWeight: 600 }}>{part}</strong>;
+          return <strong key={i} style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{part}</strong>;
         }
         return <span key={i}>{part}</span>;
       })}
@@ -96,7 +96,7 @@ function SectionCard({ label, content }) {
       </div>
 
       <div style={{ padding: '20px', flex: 1 }}>
-        <p style={{ fontSize: '14px', lineHeight: 1.8, color: '#4b5563', margin: 0 }}>
+        <p style={{ fontSize: '14px', lineHeight: 1.8, color: 'var(--text-secondary)', margin: 0 }}>
           <RichText text={content} />
         </p>
       </div>
@@ -115,7 +115,7 @@ function WatchlistPill({ sym, navigate }) {
         padding:      '8px 20px',
         fontSize:     '14px',
         fontWeight:   700,
-        color:        '#1d1d1f',
+        color:        'var(--text-primary)',
         cursor:       'pointer',
         flexShrink:   0,
         transition:   'box-shadow 0.12s',
@@ -161,13 +161,13 @@ export default function RecapPage() {
 
       {/* HEADER */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: 700, color: '#1d1d1f', margin: 0, letterSpacing: '-0.02em' }}>
+        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
           Daily Recap
         </h1>
-        <p style={{ fontSize: '14px', color: '#6e6e73', margin: 0 }}>
+        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
           {today}
         </p>
-        <p style={{ fontSize: '13px', color: '#6e6e73', margin: 0 }}>
+        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
           A plain-English summary of what Reddit was saying about stocks today, written by AI after both pipeline runs complete.
         </p>
       </div>
