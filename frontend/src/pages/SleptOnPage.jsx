@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -116,20 +117,73 @@ function SleptOnRow({ ticker, sentiment, summary, mentionCount, change24h, relat
   );
 }
 
+function SortControl({ options, value, onChange }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {options.map((opt) => {
+        const isActive = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            onClick={() => onChange(opt.value)}
+            style={{
+              fontSize: '12px',
+              fontWeight: 400,
+              background: 'none',
+              border: 'none',
+              borderBottom: isActive ? '1.5px solid var(--text-primary)' : '1.5px solid transparent',
+              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              padding: '0 0 2px 0',
+              transition: 'color 0.1s',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function SleptOnPage() {
   const { data, loading } = useApi('/slept-on');
+  const [sortBy, setSortBy] = useState('mentions');
+
+  const hasVolume = (data ?? []).some(t => t.relativeVolume != null);
+
+  const sortOptions = [
+    { value: 'mentions',    label: 'Most mentioned' },
+    { value: 'change_desc', label: 'Price: high' },
+    { value: 'change_asc',  label: 'Price: low' },
+    ...(hasVolume ? [{ value: 'volume', label: 'Volume' }] : []),
+  ];
+
+  const sorted = [...(data ?? [])].sort((a, b) => {
+    if (sortBy === 'mentions')    return (b.mentionCount ?? 0) - (a.mentionCount ?? 0);
+    if (sortBy === 'change_desc') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
+    if (sortBy === 'change_asc')  return (a.change24h ?? Infinity)  - (b.change24h ?? Infinity);
+    if (sortBy === 'volume')      return (b.relativeVolume ?? 0)    - (a.relativeVolume ?? 0);
+    return 0;
+  });
 
   const maxMentions = Math.max(...(data ?? []).map(t => t.mentionCount ?? 0), 1);
 
   return (
     <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
-          Slept-On
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Stocks making significant price moves that Reddit hasn't caught on to yet. Low chatter, real action. These are the ones flying under the radar.
-        </p>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+            Slept-On
+          </h1>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Stocks making significant price moves that Reddit hasn't caught on to yet. Low chatter, real action. These are the ones flying under the radar.
+          </p>
+        </div>
+        {!loading && data && data.length > 0 && (
+          <SortControl options={sortOptions} value={sortBy} onChange={setSortBy} />
+        )}
       </div>
 
       {loading ? (
@@ -144,7 +198,7 @@ export default function SleptOnPage() {
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          {data.map(t => (
+          {sorted.map(t => (
             <SleptOnRow key={t.ticker} {...t} maxMentions={maxMentions} />
           ))}
         </div>

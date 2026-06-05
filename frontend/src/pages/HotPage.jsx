@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router-dom';
@@ -98,23 +99,58 @@ function ConfidenceDots({ level, color }) {
   );
 }
 
+// --- Sort control -----------------------------------------------------------
+
+function SortControl({ options, value, onChange }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {options.map((opt) => {
+        const isActive = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            onClick={() => onChange(opt.value)}
+            style={{
+              fontSize: '12px',
+              fontWeight: 400,
+              background: 'none',
+              border: 'none',
+              borderBottom: isActive ? '1.5px solid var(--text-primary)' : '1.5px solid transparent',
+              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              padding: '0 0 2px 0',
+              transition: 'color 0.1s',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 // --- Panel shell ------------------------------------------------------------
 
-function Panel({ label, subLabel, children, scrollable = false }) {
+function Panel({ label, subLabel, headerRight, children, scrollable = false }) {
   return (
     <div
       className="flex flex-col rounded-2xl p-4"
       style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)' }}
     >
-      <div className="mb-3 flex items-baseline gap-2">
-        <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-          {label}
-        </span>
-        {subLabel && (
-          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-            {subLabel}
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+            {label}
           </span>
-        )}
+          {subLabel && (
+            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {subLabel}
+            </span>
+          )}
+        </div>
+        {headerRight && <div>{headerRight}</div>}
       </div>
       {scrollable ? (
         <div className="relative">
@@ -360,15 +396,29 @@ function formatRunTime(isoStr) {
   }
 }
 
+const REDDIT_SORT_OPTIONS = [
+  { value: 'mentions',    label: 'Most mentioned' },
+  { value: 'change_desc', label: 'Price: high' },
+  { value: 'change_asc',  label: 'Price: low' },
+];
+
 export default function HotPage() {
   const { data: redditData, loading: redditLoading } = useApi('/hot');
   const { data: yahooRaw,   loading: yahooLoading  } = useApi('/market-signals');
   const { data: picksData,  loading: picksLoading  } = useApi('/convergence');
+  const [redditSort, setRedditSort] = useState('mentions');
 
   const yahooData = (yahooRaw ?? [])
     .filter(s => s.relativeVolume != null)
     .sort((a, b) => (b.relativeVolume ?? 0) - (a.relativeVolume ?? 0))
     .slice(0, 20);
+
+  const sortedReddit = [...(redditData ?? [])].sort((a, b) => {
+    if (redditSort === 'mentions')    return (b.mentionCount ?? 0) - (a.mentionCount ?? 0);
+    if (redditSort === 'change_desc') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
+    if (redditSort === 'change_asc')  return (a.change24h ?? Infinity)  - (b.change24h ?? Infinity);
+    return 0;
+  });
 
   const maxMentions = Math.max(...(redditData ?? []).map(t => t.mentionCount ?? 0), 1);
 
@@ -391,7 +441,18 @@ export default function HotPage() {
       <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
 
         {/* Panel 1 - Reddit Hot */}
-        <Panel label="Reddit Hot" subLabel="r/ most mentioned" scrollable>
+        <Panel
+          label="Reddit Hot"
+          subLabel="r/ most mentioned"
+          scrollable
+          headerRight={
+            <SortControl
+              options={REDDIT_SORT_OPTIONS}
+              value={redditSort}
+              onChange={setRedditSort}
+            />
+          }
+        >
           {redditLoading ? (
             <PanelSkeleton rows={6} />
           ) : !redditData || redditData.length === 0 ? (
@@ -400,7 +461,7 @@ export default function HotPage() {
             </p>
           ) : (
             <div className="flex flex-col gap-2">
-              {redditData.map(t => (
+              {sortedReddit.map(t => (
                 <RedditRow key={t.ticker} {...t} maxMentions={maxMentions} />
               ))}
             </div>
