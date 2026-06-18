@@ -6,6 +6,7 @@ import SleptOnPage from '@/pages/SleptOnPage';
 import GemsPage from '@/pages/GemsPage';
 import RecapPage from '@/pages/RecapPage';
 import TickerPage from '@/pages/TickerPage';
+import SimulationPage from '@/pages/SimulationPage';
 
 export default function App() {
   return (
@@ -40,6 +41,14 @@ export default function App() {
           element={
             <Layout>
               <GemsPage />
+            </Layout>
+          }
+        />
+        <Route
+          path="/sim"
+          element={
+            <Layout>
+              <SimulationPage />
             </Layout>
           }
         />

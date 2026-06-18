@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
 import { Skeleton } from '@/components/ui/skeleton';
+import EmptyState from '@/components/EmptyState';
 
 const SENTIMENT_STYLES = {
   bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
@@ -15,14 +16,11 @@ function fmt(val) {
   return isNaN(n) || val === null || val === undefined ? null : n;
 }
 
-function SleptOnRow({ ticker, sentiment, summary, mentionCount, change24h, relativeVolume, maxMentions }) {
+function SleptOnRow({ ticker, sentiment, summary, mentionCount, change24h, relativeVolume }) {
   const navigate   = useNavigate();
   const changeNum  = fmt(change24h);
   const rv         = fmt(relativeVolume);
   const isPositive = changeNum !== null && changeNum >= 0;
-  const barPct     = mentionCount && maxMentions
-    ? Math.min(100, Math.round((mentionCount / maxMentions) * 100))
-    : 0;
   const sentimentStyle = SENTIMENT_STYLES[sentiment?.toLowerCase()] ?? null;
 
   return (
@@ -105,13 +103,6 @@ function SleptOnRow({ ticker, sentiment, summary, mentionCount, change24h, relat
         <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
           {mentionCount ?? 0} mentions
         </span>
-
-        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${barPct}%`, background: 'var(--accent)' }}
-          />
-        </div>
       </div>
     </div>
   );
@@ -168,17 +159,15 @@ export default function SleptOnPage() {
     return 0;
   });
 
-  const maxMentions = Math.max(...(data ?? []).map(t => t.mentionCount ?? 0), 1);
-
   return (
-    <div>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
             Slept-On
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            Stocks making significant price moves that Reddit hasn't caught on to yet. Low chatter, real action. These are the ones flying under the radar.
+          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
+            Stocks making significant price moves that Reddit hasn't caught on to yet. Low chatter, real action.
           </p>
         </div>
         {!loading && data && data.length > 0 && (
@@ -193,13 +182,11 @@ export default function SleptOnPage() {
           ))}
         </div>
       ) : !data || data.length === 0 ? (
-        <p className="py-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-          No slept-on tickers from the latest run yet.
-        </p>
+        <EmptyState title="Nothing slept-on yet" message="No tickers from the latest run. Check back after 8:30 AM or 5:00 PM EDT." />
       ) : (
         <div className="flex flex-col gap-2">
           {sorted.map(t => (
-            <SleptOnRow key={t.ticker} {...t} maxMentions={maxMentions} />
+            <SleptOnRow key={t.ticker} {...t} />
           ))}
         </div>
       )}

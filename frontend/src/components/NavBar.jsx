@@ -6,6 +6,7 @@ const links = [
   { to: '/hot', label: 'Hot' },
   { to: '/slept-on', label: 'Slept-On' },
   { to: '/gems', label: 'Gems' },
+  { to: '/sim', label: 'Sim' },
   { to: '/recap', label: 'Recap' },
 ];
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router-dom';
+import EmptyState from '@/components/EmptyState';
 
 // --- Shared style constants -------------------------------------------------
 
@@ -136,8 +137,8 @@ function SortControl({ options, value, onChange }) {
 function Panel({ label, subLabel, headerRight, children, scrollable = false }) {
   return (
     <div
-      className="flex flex-col rounded-2xl p-4"
-      style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)' }}
+      className="flex flex-col rounded-2xl p-5"
+      style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -241,10 +242,10 @@ function RedditRow({ ticker, sentiment, summary, mentionCount, change24h, maxMen
         <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
           {mentionCount ?? 0} mentions
         </span>
-        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
+          <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
           <div
             className="h-full rounded-full"
-            style={{ width: `${barPct}%`, background: 'var(--accent)' }}
+            style={{ width: `${barPct}%`, background: 'var(--brand)' }}
           />
         </div>
       </div>
@@ -261,7 +262,7 @@ function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
 
   return (
     <div
-      className="relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-4 py-3 transition-all duration-150"
+      className="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 transition-all duration-150"
       style={{
         background: 'rgba(255,255,255,0.85)',
         border:     '1px solid rgba(0,0,0,0.06)',
@@ -286,31 +287,17 @@ function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
 
       <div className="flex-1" />
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex w-28 shrink-0 flex-col items-end gap-1.5">
         <PriceChangePill change24h={change24h} />
-        {rv !== null && (
-          <span
-            className="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
-            style={{ background: 'rgba(109,40,217,0.08)', color: '#6d28d9' }}
-          >
-            {rv.toFixed(1)}x vol
-          </span>
-        )}
-      </div>
-
-      <div
-        className="absolute bottom-0 left-0 right-0"
-        style={{ height: '3px', background: 'rgba(109,40,217,0.07)' }}
-      >
-        <div
-          style={{
-            width: `${volBarPct}%`,
-            height: '100%',
-            background: 'rgba(109,40,217,0.30)',
-            borderRadius: '0 2px 2px 0',
-            transition: 'width 0.5s',
-          }}
-        />
+        <span className="text-[11px] tabular-nums" style={{ color: '#6d28d9' }}>
+          {rv !== null ? `${rv.toFixed(1)}x vol` : '—'}
+        </span>
+        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{ width: `${volBarPct}%`, background: 'rgba(109,40,217,0.45)' }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -426,19 +413,19 @@ export default function HotPage() {
   const runTime = picks.length > 0 ? formatRunTime(picks[0].runCompletedAt) : null;
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold" style={{ color: 'var(--text-primary)' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '24px' }}>
+        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
           Hot Tickers
         </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Stocks that Reddit is talking about and Yahoo Finance is flagging - combined into one view.
+        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
+          Stocks that Reddit is talking about and Yahoo Finance is flagging — combined into one view.
         </p>
       </div>
 
       {/* Top two panels */}
-      <div className="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
 
         {/* Panel 1 - Reddit Hot */}
         <Panel
@@ -456,9 +443,7 @@ export default function HotPage() {
           {redditLoading ? (
             <PanelSkeleton rows={6} />
           ) : !redditData || redditData.length === 0 ? (
-            <p className="py-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-              No Reddit data yet.
-            </p>
+            <EmptyState title="No Reddit data yet" message="Check back after the next pipeline run." />
           ) : (
             <div className="flex flex-col gap-2">
               {sortedReddit.map(t => (
@@ -473,9 +458,7 @@ export default function HotPage() {
           {yahooLoading ? (
             <PanelSkeleton rows={6} />
           ) : yahooData.length === 0 ? (
-            <p className="py-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-              No Yahoo signals yet.
-            </p>
+            <EmptyState title="No Yahoo signals yet" message="Check back after the next pipeline run." />
           ) : (
             <div className="flex flex-col gap-2">
               {yahooData.map(s => (
@@ -495,7 +478,7 @@ export default function HotPage() {
       {/* Claude's Picks */}
       <div
         className="rounded-2xl p-5"
-        style={{ background: 'rgba(0,0,0,0.02)', border: '1px solid rgba(0,0,0,0.06)' }}
+        style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
       >
         <div className="mb-4 flex flex-wrap items-baseline gap-2">
           <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>

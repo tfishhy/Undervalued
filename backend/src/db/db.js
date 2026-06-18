@@ -23,6 +23,7 @@ db.exec(schema);
 
 // Idempotent migrations for columns added after initial release
 try { db.exec(`ALTER TABLE ticker_mentions ADD COLUMN mentionedAt TEXT`); } catch { /* already exists */ }
+try { db.exec(`ALTER TABLE ticker_mentions ADD COLUMN price REAL`);       } catch { /* already exists */ }
 
 // --- Runs ----------------------------------------------------------------
 
@@ -179,6 +180,25 @@ function getLatestConvergencePicks() {
   ).all();
 }
 
+// --- Simulations ---------------------------------------------------------
+
+const SIM_SEEDS = [
+  { name: 'Reddit Hot', config: JSON.stringify({ type: 'hot',         pickCount: 3 }) },
+  { name: 'AI Picks',   config: JSON.stringify({ type: 'convergence', pickCount: 3 }) },
+  { name: 'Slept-On',   config: JSON.stringify({ type: 'slept_on',    pickCount: 3 }) },
+  { name: 'Gems First', config: JSON.stringify({ type: 'gems_first',  pickCount: 3 }) },
+  { name: 'Blended',    config: JSON.stringify({ type: 'blended',     pickCount: 4 }) },
+];
+
+function seedSimulations() {
+  const { n } = db.prepare(`SELECT COUNT(*) as n FROM simulations`).get();
+  if (n > 0) return;
+  const insert = db.prepare(`INSERT INTO simulations (name, config) VALUES (?, ?)`);
+  db.transaction(() => { for (const s of SIM_SEEDS) insert.run(s.name, s.config); })();
+  console.log('[db] Seeded 5 simulations');
+}
+seedSimulations();
+
 // --- Daily summaries -----------------------------------------------------
 
 function getTodaysSummary() {
@@ -189,6 +209,7 @@ function getTodaysSummary() {
 
 module.exports = {
   db,
+  seedSimulations,
   createRun,
   completeRun,
   failRun,

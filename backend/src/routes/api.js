@@ -2,6 +2,7 @@ const { Router } = require('express');
 const { db, getLatestRun, getTodaysSummary, getMarketSignalsByRun, getLatestConvergencePicks } = require('../db/db');
 const { getRemainingTokens } = require('../analysis/aiFilter');
 const { getTickerPrice } = require('../analysis/priceService');
+const { takeSnapshot, backfillAllRuns, getSimulationsData, getSimulationData, getSimulationHistory } = require('../analysis/simulationService');
 
 const DAILY_TOKEN_LIMIT = 50000;
 const router = Router();
@@ -321,6 +322,68 @@ router.get('/price/:symbol', async (req, res) => {
   const data = await getTickerPrice(symbol);
   if (!data) return res.status(404).json({ error: `No price data for ${symbol}` });
   res.json(data);
+});
+
+// ── GET /simulations ──────────────────────────────────────────────────────────
+
+router.get('/simulations', async (req, res) => {
+  try {
+    res.json(await getSimulationsData());
+  } catch (err) {
+    console.error('[api] /simulations error:', err.message);
+    res.json([]);
+  }
+});
+
+// ── GET /simulations/:id/history ──────────────────────────────────────────────
+// Must be registered before /simulations/:id so Express doesn't treat "history" as an id.
+
+router.get('/simulations/:id/history', async (req, res) => {
+  try {
+    res.json(await getSimulationHistory(Number(req.params.id)));
+  } catch (err) {
+    console.error('[api] /simulations/:id/history error:', err.message);
+    res.json([]);
+  }
+});
+
+// ── GET /simulations/:id ──────────────────────────────────────────────────────
+
+router.get('/simulations/:id', async (req, res) => {
+  try {
+    const data = await getSimulationData(Number(req.params.id));
+    if (!data) return res.status(404).json({ error: 'Simulation not found' });
+    res.json(data);
+  } catch (err) {
+    console.error('[api] /simulations/:id error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /simulations/backfill ────────────────────────────────────────────────
+
+router.post('/simulations/backfill', async (req, res) => {
+  try {
+    const daysProcessed = await backfillAllRuns();
+    res.json({ ok: true, daysProcessed });
+  } catch (err) {
+    console.error('[api] /simulations/backfill error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── POST /simulations/snapshot ────────────────────────────────────────────────
+
+router.post('/simulations/snapshot', async (req, res) => {
+  try {
+    const { runId } = req.body;
+    if (!runId) return res.status(400).json({ error: 'runId required' });
+    await takeSnapshot(Number(runId));
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[api] /simulations/snapshot error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ── GET /health ───────────────────────────────────────────────────────────────

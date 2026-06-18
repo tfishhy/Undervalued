@@ -138,7 +138,7 @@ export default function TickerCard({
         >
           <div
             className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${barPct}%`, background: 'var(--accent)' }}
+            style={{ width: `${barPct}%`, background: 'var(--brand)' }}
           />
         </div>
       </div>

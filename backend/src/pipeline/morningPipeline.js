@@ -20,6 +20,7 @@ const {
   insertMarketSignals,
   insertConvergencePicks,
 } = require('../db/db');
+const { takeSnapshot } = require('../analysis/simulationService');
 
 const SUBREDDITS = ['wallstreetbets', 'stocks', 'investing', 'pennystocks', 'SecurityAnalysis', 'ValueInvesting'];
 const DAILY_TOKEN_LIMIT = 50000;
@@ -30,7 +31,8 @@ function sleep(ms) {
 
 const updateTickerDetails = db.prepare(`
   UPDATE ticker_mentions
-  SET price_change = ?,
+  SET price        = ?,
+      price_change = ?,
       bucket       = ?,
       ai_summary   = ?,
       sentiment    = ?
@@ -177,6 +179,7 @@ async function runMorningPipeline() {
         gem?.sentiment ?? sentiment?.sentiment ?? null;
 
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         item.bucket,
         aiSummary,
@@ -192,6 +195,7 @@ async function runMorningPipeline() {
       seen.add(item.ticker);
       upsertTickerMention(runId, item.ticker, item.mentionCount);
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         'hidden_gem',
         null,
@@ -208,6 +212,7 @@ async function runMorningPipeline() {
       seen.add(item.ticker);
       upsertTickerMention(runId, item.ticker, item.mentionCount);
       updateTickerDetails.run(
+        item.price     ?? null,
         item.change24h ?? null,
         'up_and_coming',
         null,
@@ -223,6 +228,14 @@ async function runMorningPipeline() {
       insertConvergencePicks(runId, convergencePicks);
     }
     console.log(`[pipeline] Convergence picks: ${convergencePicks.length} tickers selected`);
+
+    // ── Step 9c: Simulation snapshot (morning only — buy near market open) ─────
+    try {
+      await takeSnapshot(runId);
+      console.log(`[pipeline] Simulation snapshot saved for run ${runId}`);
+    } catch (err) {
+      console.error('[pipeline] Simulation snapshot failed (non-fatal):', err.message);
+    }
 
     completeRun(runId, allPosts.length);
     console.log(`[pipeline] Pipeline complete — run ID: ${runId}`);
