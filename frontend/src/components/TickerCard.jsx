@@ -1,23 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-
-const SENTIMENT_STYLES = {
-  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
-  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
-  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
-  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
-};
+import { SentimentBadge, PriceChangePill, SENTIMENT_ROW_BORDER, MONO_FONT } from '@/lib/ui';
 
 const SIGNAL_CONFIG = {
   confirmed: { icon: '✓', label: 'confirmed', color: '#22c55e' },
   emerging:  { icon: '↑', label: 'emerging',  color: '#2563eb' },
   faded:     { icon: '↓', label: 'faded',      color: '#9ca3af' },
 };
-
-function fmt(val) {
-  if (val === null || val === undefined) return null;
-  const n = Number(val);
-  return isNaN(n) ? null : n;
-}
 
 export default function TickerCard({
   ticker,
@@ -33,59 +21,50 @@ export default function TickerCard({
 }) {
   const navigate = useNavigate();
 
-  const changeNum  = fmt(change24h);
-  const isPositive = changeNum !== null && changeNum >= 0;
-  const changeStr  = changeNum !== null
-    ? `${isPositive ? '+' : ''}${changeNum.toFixed(2)}%`
-    : null;
-
   const barPct = mentionCount && maxMentions
     ? Math.min(100, Math.round((mentionCount / maxMentions) * 100))
     : 0;
 
-  const sentimentStyle = SENTIMENT_STYLES[sentiment?.toLowerCase()] ?? null;
-  const signalCfg      = SIGNAL_CONFIG[signal?.toLowerCase()] ?? null;
+  const rowBorder = SENTIMENT_ROW_BORDER[sentiment?.toLowerCase()] ?? 'transparent';
+  const signalCfg = SIGNAL_CONFIG[signal?.toLowerCase()] ?? null;
 
   return (
     <div
-      className="flex w-full cursor-pointer items-center gap-8 rounded-xl px-6 py-5 transition-all duration-150"
+      className="flex w-full cursor-pointer items-center gap-8 rounded-xl px-6 py-5"
       style={{
-        background: 'rgba(255,255,255,0.85)',
-        border:     '1px solid rgba(0,0,0,0.06)',
-        boxShadow:  '0 1px 2px rgba(0,0,0,0.04)',
+        background:  'rgba(255,255,255,0.85)',
+        border:      '1px solid rgba(0,0,0,0.06)',
+        borderLeft:  `3px solid ${rowBorder}`,
+        boxShadow:   '0 1px 2px rgba(0,0,0,0.04)',
+        transition:  'background 0.12s ease, box-shadow 0.12s ease',
       }}
       onClick={() => navigate(`/ticker/${ticker}`)}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'rgba(248,248,250,0.98)';
+        e.currentTarget.style.background = 'rgba(99,102,241,0.03)';
         e.currentTarget.style.boxShadow  = '0 2px 10px rgba(0,0,0,0.08)';
+        e.currentTarget.querySelector('[data-arrow]').style.opacity = '1';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = 'rgba(255,255,255,0.85)';
         e.currentTarget.style.boxShadow  = '0 1px 2px rgba(0,0,0,0.04)';
+        e.currentTarget.querySelector('[data-arrow]').style.opacity = '0';
       }}
     >
       {/* LEFT — ticker identity */}
       <div className="flex w-32 shrink-0 flex-col gap-1.5">
         <span
-          className="text-base font-bold leading-tight"
-          style={{ color: 'var(--text-primary)' }}
+          className="leading-tight"
+          style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: 'var(--text-primary)' }}
         >
           {ticker}
         </span>
 
-        {sentimentStyle && (
-          <span
-            className="w-fit rounded-full px-2 py-0.5 text-[11px] font-medium"
-            style={{ background: sentimentStyle.bg, color: sentimentStyle.color }}
-          >
-            {sentimentStyle.label}
-          </span>
-        )}
+        <SentimentBadge sentiment={sentiment} />
 
         {keyTheme && (
           <span
-            className="line-clamp-2 text-[11px] leading-snug"
-            style={{ color: 'var(--text-secondary)' }}
+            className="line-clamp-2 leading-snug"
+            style={{ fontSize: '11px', color: 'var(--text-secondary)' }}
           >
             {keyTheme}
           </span>
@@ -102,46 +81,48 @@ export default function TickerCard({
       <div className="min-w-0 flex-1 py-1">
         {summary ? (
           <p
-            className="line-clamp-2 text-[13px] italic leading-relaxed"
-            style={{ color: 'var(--text-secondary)' }}
+            className="line-clamp-2"
+            style={{ fontSize: '12.5px', lineHeight: 1.55, color: 'var(--text-secondary)' }}
           >
             {summary}
           </p>
         ) : (
-          <p className="text-[13px]" style={{ color: 'rgba(0,0,0,0.18)' }}>
+          <p style={{ fontSize: '12.5px', color: 'rgba(0,0,0,0.18)' }}>
             No summary available
           </p>
         )}
       </div>
 
       {/* RIGHT — stats */}
-      <div className="flex w-36 shrink-0 flex-col items-end gap-2">
-        {changeStr && (
+      <div className="flex w-40 shrink-0 flex-col items-end gap-2">
+        <PriceChangePill change24h={change24h} />
+
+        {/* Mention count label + sparkline pill */}
+        <div className="flex w-full items-center gap-2">
           <span
-            className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
-            style={{
-              background: isPositive ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-              color:      isPositive ? 'var(--bullish)' : 'var(--bearish)',
-            }}
+            style={{ fontSize: '11px', color: 'var(--text-secondary)', minWidth: '60px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}
           >
-            {changeStr}
+            {mentionCount ?? 0} mentions
           </span>
-        )}
-
-        <span className="text-xs tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-          {mentionCount ?? 0} mentions
-        </span>
-
-        <div
-          className="h-1 w-full overflow-hidden rounded-full"
-          style={{ background: '#f0f0f5' }}
-        >
           <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${barPct}%`, background: 'var(--brand)' }}
-          />
+            className="flex-1 overflow-hidden"
+            style={{ height: '3px', borderRadius: '999px', background: 'rgba(99,102,241,0.12)' }}
+          >
+            <div
+              className="h-full transition-all duration-500"
+              style={{ width: `${barPct}%`, borderRadius: '999px', background: 'var(--brand)' }}
+            />
+          </div>
         </div>
       </div>
+
+      {/* Hover affordance */}
+      <span
+        data-arrow
+        style={{ fontSize: '11px', color: 'var(--brand)', opacity: 0, transition: 'opacity 0.15s ease', flexShrink: 0 }}
+      >
+        →
+      </span>
     </div>
   );
 }

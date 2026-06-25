@@ -21,7 +21,7 @@ function NavItem({ to, label, end }) {
         display:        'inline-block',
         padding:        '6px 12px',
         borderRadius:   '8px',
-        fontSize:       '14px',
+        fontSize:       '13.5px',
         fontWeight:     500,
         textDecoration: 'none',
         color:      isActive ? '#6366f1' : hovered ? '#1d1d1f' : '#6e6e73',
@@ -42,11 +42,11 @@ export default function NavBar() {
       className="sticky top-0 z-50 backdrop-blur-md"
       style={{
         background:   'rgba(247,247,245,0.92)',
-        borderBottom: '1px solid rgba(0,0,0,0.07)',
+        borderBottom: '0.5px solid rgba(0,0,0,0.06)',
       }}
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between px-10 py-3">
-        <span style={{ fontSize: '19px', fontWeight: 800, color: '#1d1d1f', letterSpacing: '-0.03em' }}>
+        <span style={{ fontSize: '17px', fontWeight: 700, color: '#1d1d1f', letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
           Undervalued
         </span>
 

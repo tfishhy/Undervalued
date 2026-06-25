@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useApi } from '@/hooks/useApi';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import EmptyState from '@/components/EmptyState';
+import { SentimentBadge, MONO_FONT } from '@/lib/ui';
+
+// Rough daily market average used when live SPY data is unavailable.
+const EST_MARKET_AVG = 0.03;
 
 const SENTIMENT_STYLES = {
   bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
@@ -52,7 +57,7 @@ function formatVolume(val) {
   return `${n.toFixed(0)}`;
 }
 
-function StatCard({ label, value, valueColor }) {
+function StatCard({ label, value, valueColor, subText }) {
   return (
     <div
       style={{
@@ -68,8 +73,31 @@ function StatCard({ label, value, valueColor }) {
       <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
         {label}
       </span>
-      <span style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.1, color: valueColor ?? '#1d1d1f', fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.1, color: valueColor ?? '#1d1d1f', fontVariantNumeric: 'tabular-nums', fontFamily: MONO_FONT }}>
         {value ?? '—'}
+      </span>
+      {subText && (
+        <span style={{ fontSize: '10px', color: '#9ca3af', fontVariantNumeric: 'tabular-nums' }}>
+          {subText}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// 2×2 pill used in the About section (item 12).
+function InfoPill({ label, children }) {
+  return (
+    <div style={{
+      background: '#fafafa', border: '1px solid rgba(0,0,0,0.07)',
+      borderRadius: '12px', padding: '12px 16px',
+      display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0,
+    }}>
+      <span style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
+        {label}
+      </span>
+      <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {children}
       </span>
     </div>
   );
@@ -114,9 +142,11 @@ export default function TickerPage() {
   const navigate    = useNavigate();
   const [tfIndex, setTfIndex] = useState(2);
   const [activeTab, setActiveTab] = useState(0);
+  const [aboutExpanded, setAboutExpanded] = useState(false);
 
   const { data, loading, error }                   = useApi(`/ticker/${symbol}`);
   const { data: priceData, loading: priceLoading } = useApi(`/price/${symbol}`);
+  const { data: spyData }                          = useApi('/price/SPY');
 
   if (loading) return <LoadingSpinner />;
 
@@ -149,6 +179,14 @@ export default function TickerPage() {
     ? `${isPositive ? '+' : ''}${changeNum.toFixed(2)}%`
     : null;
   const priceStr = livePrice != null ? `$${livePrice.toFixed(2)}` : null;
+
+  // Contextual benchmark: this stock's move relative to the broad market (SPY).
+  const spyChange  = fmt(spyData?.change24h);
+  const estimated  = spyChange === null;
+  const marketRef  = spyChange ?? EST_MARKET_AVG;
+  const vsMarket   = changeNum !== null
+    ? `${estimated ? 'vs est. market' : 'vs market'} ${(changeNum - marketRef) >= 0 ? '+' : ''}${(changeNum - marketRef).toFixed(2)}%`
+    : null;
 
   const currentInterval = TIMEFRAMES[tfIndex].interval;
   const chartSrc = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${currentInterval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
@@ -199,6 +237,7 @@ export default function TickerPage() {
                 label="24h Change"
                 value={priceLoading ? '...' : changeStr}
                 valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
+                subText={priceLoading ? null : vsMarket}
               />
               {rv !== null && (
                 <StatCard
@@ -334,6 +373,7 @@ export default function TickerPage() {
               label="24h Change"
               value={priceLoading ? '...' : changeStr}
               valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
+              subText={priceLoading ? null : vsMarket}
             />
             <StatCard label="Mentions"   value={data.mentionCount?.toString()} />
             <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />
@@ -372,29 +412,25 @@ export default function TickerPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {data.summary ? (
                   <>
-                    <p style={{ fontSize: '15px', lineHeight: 1.8, color: '#1d1d1f', margin: 0 }}>
+                    {/* Badge row: sentiment + key theme as a one-line italic quote */}
+                    {(sentimentStyle || data.keyTheme) && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <SentimentBadge sentiment={data.sentiment} />
+                        {data.keyTheme && (
+                          <span style={{ fontSize: '13px', fontStyle: 'italic', color: 'var(--text-secondary)' }}>
+                            “{data.keyTheme}”
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Separator */}
+                    <div style={{ height: '1px', background: 'rgba(0,0,0,0.06)' }} />
+
+                    {/* AI summary */}
+                    <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#1d1d1f', margin: 0 }}>
                       {data.summary}
                     </p>
-                    {sentimentStyle && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                          Sentiment
-                        </span>
-                        <span style={{ background: sentimentStyle.bg, color: sentimentStyle.color, borderRadius: '999px', padding: '6px 16px', fontSize: '13px', fontWeight: 600, alignSelf: 'flex-start' }}>
-                          {sentimentStyle.label}
-                        </span>
-                      </div>
-                    )}
-                    {data.keyTheme && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                          Key Theme
-                        </span>
-                        <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--brand)' }}>
-                          {data.keyTheme}
-                        </span>
-                      </div>
-                    )}
                   </>
                 ) : (
                   <p style={{ fontSize: '14px', color: '#6e6e73' }}>No AI analysis available for this ticker.</p>
@@ -503,53 +539,54 @@ export default function TickerPage() {
           </h2>
 
           {description && (
-            <p style={{ fontSize: '14px', lineHeight: 1.75, color: '#3a3a3c', margin: '0 0 20px' }}>
-              {description}
-            </p>
+            <div style={{ margin: '0 0 20px' }}>
+              <p style={{
+                fontSize: '14px', lineHeight: 1.75, color: 'var(--text-primary)', margin: 0,
+                ...(aboutExpanded ? {} : {
+                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+                }),
+              }}>
+                {description}
+              </p>
+              <button
+                onClick={() => setAboutExpanded(v => !v)}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '4px',
+                  marginTop: '8px', padding: 0, background: 'none', border: 'none', cursor: 'pointer',
+                  fontSize: '13px', fontWeight: 500, color: 'var(--brand)',
+                }}
+              >
+                {aboutExpanded ? 'Read less' : 'Read more'}
+                <IconChevronDown
+                  size={14}
+                  stroke={2}
+                  style={{ transition: 'transform 0.15s ease', transform: aboutExpanded ? 'rotate(180deg)' : 'none' }}
+                />
+              </button>
+            </div>
           )}
 
           {(sector || industry || website || employees) && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '16px' }}>
-              {sector && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                    Sector
-                  </span>
-                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{sector}</span>
-                </div>
-              )}
-              {industry && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                    Industry
-                  </span>
-                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{industry}</span>
-                </div>
-              )}
-              {employees && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                    Employees
-                  </span>
-                  <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f' }}>{employees.toLocaleString()}</span>
-                </div>
-              )}
+            <div style={{
+              display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px',
+              borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '20px',
+            }}>
+              {sector && <InfoPill label="Sector">{sector}</InfoPill>}
+              {industry && <InfoPill label="Industry">{industry}</InfoPill>}
+              {employees && <InfoPill label="Employees">{employees.toLocaleString()}</InfoPill>}
               {website && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-                    Website
-                  </span>
+                <InfoPill label="Website">
                   <a
                     href={website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ fontSize: '14px', fontWeight: 500, color: 'var(--brand)', textDecoration: 'none' }}
+                    style={{ color: 'var(--brand)', textDecoration: 'none' }}
                     onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
                     onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
                   >
                     {website.replace(/^https?:\/\//, '')}
                   </a>
-                </div>
+                </InfoPill>
               )}
             </div>
           )}

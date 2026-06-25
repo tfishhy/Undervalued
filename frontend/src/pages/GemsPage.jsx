@@ -1,28 +1,10 @@
 import { useNavigate } from 'react-router-dom';
+import { IconSparkles, IconAlertTriangle } from '@tabler/icons-react';
 import { useApi } from '@/hooks/useApi';
 import LoadingSpinner from '@/components/LoadingSpinner';
-import EmptyState from '@/components/EmptyState';
-
-const SENTIMENT_STYLES = {
-  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
-  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
-  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
-  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
-};
-
-function fmt(val) {
-  if (val === null || val === undefined) return null;
-  const n = Number(val);
-  return isNaN(n) ? null : n;
-}
+import { SentimentBadge, PriceChangePill, MONO_FONT } from '@/lib/ui';
 
 function GemCard({ gem, navigate }) {
-  const sentiment = SENTIMENT_STYLES[gem.sentiment?.toLowerCase()];
-  const changeNum = fmt(gem.change24h);
-  const isPos     = changeNum !== null && changeNum >= 0;
-  const changeStr = changeNum !== null
-    ? `${isPos ? '+' : ''}${changeNum.toFixed(2)}%`
-    : null;
 
   // These fields aren't stored in the DB yet — shown if present
   const confidence  = gem.confidence?.toLowerCase();
@@ -56,7 +38,7 @@ function GemCard({ gem, navigate }) {
       {/* TOP ROW */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '20px', fontWeight: 700, color: gem.ticker ? 'var(--text-primary)' : '#9ca3af' }}>
+          <span style={{ fontSize: '20px', fontWeight: 700, fontFamily: MONO_FONT, color: gem.ticker ? 'var(--text-primary)' : '#9ca3af' }}>
             {gem.ticker ?? 'No Ticker'}
           </span>
           {gem.subreddit && (
@@ -82,16 +64,7 @@ function GemCard({ gem, navigate }) {
               Not DD
             </span>
           )}
-          {changeStr && (
-            <span style={{
-              background:   isPos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-              color:        isPos ? 'var(--bullish)' : 'var(--bearish)',
-              borderRadius: '999px', padding: '3px 10px',
-              fontSize: '12px', fontWeight: 600,
-            }}>
-              {changeStr}
-            </span>
-          )}
+          <PriceChangePill change24h={gem.change24h} />
         </div>
       </div>
 
@@ -124,8 +97,14 @@ function GemCard({ gem, navigate }) {
             {redFlags.map((flag, i) => (
               <span
                 key={i}
-                style={{ background: '#fff7ed', color: '#92400e', borderRadius: '999px', padding: '4px 10px', fontSize: '12px', fontWeight: 500 }}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '5px',
+                  background: '#fffbeb', color: '#b45309',
+                  border: '1px solid rgba(180,83,9,0.18)',
+                  borderRadius: '999px', padding: '4px 10px', fontSize: '12px', fontWeight: 500,
+                }}
               >
+                <IconAlertTriangle size={10} stroke={2.2} style={{ flexShrink: 0 }} />
                 {flag}
               </span>
             ))}
@@ -136,11 +115,7 @@ function GemCard({ gem, navigate }) {
       {/* BOTTOM ROW */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {sentiment && (
-            <span style={{ background: sentiment.bg, color: sentiment.color, borderRadius: '999px', padding: '3px 10px', fontSize: '12px', fontWeight: 500 }}>
-              {sentiment.label}
-            </span>
-          )}
+          <SentimentBadge sentiment={gem.sentiment} />
           {gem.mentionCount != null && (
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
               {gem.mentionCount} mentions
@@ -189,7 +164,7 @@ export default function GemsPage() {
 
       {/* HEADER */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+        <h1 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
           Hidden Gems
         </h1>
         <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
@@ -202,9 +177,23 @@ export default function GemsPage() {
         <LoadingSpinner />
       ) : !data || data.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', background: 'rgba(99,102,241,0.06)', borderRadius: '10px', border: '1px solid rgba(99,102,241,0.15)' }}>
-            <span style={{ fontSize: '13px', color: '#6366f1', fontWeight: 500 }}>Example card — no pipeline data yet</span>
+          {/* Empty state */}
+          <div style={{
+            display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+            gap: '10px', padding: '44px 24px',
+            borderRadius: '16px',
+            border: '1.5px dashed rgba(0,0,0,0.14)',
+            background: 'rgba(255,255,255,0.4)',
+          }}>
+            <IconSparkles size={28} stroke={1.6} style={{ color: 'var(--brand)' }} />
+            <span style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-primary)' }}>
+              No gems yet — pipeline runs at 8:30 AM and 5:00 PM EDT
+            </span>
           </div>
+          {/* Example for reference */}
+          <span style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+            Example
+          </span>
           <GemCard gem={EXAMPLE_GEM} navigate={navigate} />
         </div>
       ) : (

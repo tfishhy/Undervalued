@@ -3,15 +3,9 @@ import { useApi } from '@/hooks/useApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNavigate } from 'react-router-dom';
 import EmptyState from '@/components/EmptyState';
+import { SentimentBadge, PriceChangePill, MONO_FONT } from '@/lib/ui';
 
 // --- Shared style constants -------------------------------------------------
-
-const SENTIMENT_STYLES = {
-  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
-  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
-  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
-  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
-};
 
 const SIGNAL_TYPE_LABELS = {
   top_gainer:  'Top Gainer',
@@ -42,36 +36,6 @@ function fmt(val) {
 
 // --- Shared micro-components ------------------------------------------------
 
-function PriceChangePill({ change24h }) {
-  const n = fmt(change24h);
-  if (n === null) return null;
-  const pos = n >= 0;
-  return (
-    <span
-      className="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
-      style={{
-        background: pos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-        color:      pos ? 'var(--bullish)' : 'var(--bearish)',
-      }}
-    >
-      {pos ? '+' : ''}{n.toFixed(2)}%
-    </span>
-  );
-}
-
-function SentimentBadge({ sentiment }) {
-  const s = SENTIMENT_STYLES[sentiment?.toLowerCase()];
-  if (!s) return null;
-  return (
-    <span
-      className="w-fit rounded-full px-2 py-0.5 text-[11px] font-medium"
-      style={{ background: s.bg, color: s.color }}
-    >
-      {s.label}
-    </span>
-  );
-}
-
 function SignalTypeBadge({ signalType }) {
   const key = signalType?.toLowerCase();
   const style = SIGNAL_TYPE_STYLES[key] ?? { bg: 'rgba(0,0,0,0.06)', color: 'var(--text-secondary)' };
@@ -86,14 +50,17 @@ function SignalTypeBadge({ signalType }) {
   );
 }
 
-function ConfidenceDots({ level, color }) {
+// Segmented confidence bar — 3 segments, filled by level (item 9).
+function ConfidenceBar({ level, color }) {
   return (
-    <span className="ml-1 inline-flex gap-0.5">
+    <span className="ml-1.5 inline-flex" style={{ gap: '3px' }}>
       {[1, 2, 3].map(n => (
         <span
           key={n}
-          className="inline-block h-1.5 w-1.5 rounded-full"
-          style={{ background: n <= level ? color : 'rgba(0,0,0,0.12)' }}
+          style={{
+            display: 'inline-block', width: '8px', height: '8px', borderRadius: '2px',
+            background: n <= level ? color : 'rgba(0,0,0,0.1)',
+          }}
         />
       ))}
     </span>
@@ -142,7 +109,7 @@ function Panel({ label, subLabel, headerRight, children, scrollable = false }) {
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
             {label}
           </span>
           {subLabel && (
@@ -219,7 +186,7 @@ function RedditRow({ ticker, sentiment, summary, mentionCount, change24h, maxMen
       }}
     >
       <div className="flex w-24 shrink-0 flex-col gap-1">
-        <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: 'var(--text-primary)' }}>
           {ticker}
         </span>
         <SentimentBadge sentiment={sentiment} />
@@ -227,26 +194,27 @@ function RedditRow({ ticker, sentiment, summary, mentionCount, change24h, maxMen
 
       <div className="min-w-0 flex-1">
         {summary ? (
-          <p className="truncate text-[12px] italic" style={{ color: 'var(--text-secondary)' }}>
+          <p className="truncate" style={{ fontSize: '12.5px', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
             {summary}
           </p>
         ) : (
-          <p className="text-[12px]" style={{ color: 'rgba(0,0,0,0.18)' }}>
+          <p style={{ fontSize: '12.5px', color: 'rgba(0,0,0,0.18)' }}>
             No summary
           </p>
         )}
       </div>
 
-      <div className="flex w-28 shrink-0 flex-col items-end gap-1.5">
+      <div className="flex w-40 shrink-0 flex-col items-end gap-1.5">
         <PriceChangePill change24h={change24h} />
-        <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-          {mentionCount ?? 0} mentions
-        </span>
-          <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
-          <div
-            className="h-full rounded-full"
-            style={{ width: `${barPct}%`, background: 'var(--brand)' }}
-          />
+        <div className="flex w-full items-center gap-2">
+          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', minWidth: '60px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+            {mentionCount ?? 0} mentions
+          </span>
+          <div className="flex-1 overflow-hidden" style={{ height: '3px', borderRadius: '999px', background: 'rgba(99,102,241,0.12)' }}>
+            <div
+              style={{ height: '100%', width: `${barPct}%`, borderRadius: '999px', background: 'var(--brand)' }}
+            />
+          </div>
         </div>
       </div>
     </div>
@@ -262,7 +230,7 @@ function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
 
   return (
     <div
-      className="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 transition-all duration-150"
+      className="relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-4 py-3 transition-all duration-150"
       style={{
         background: 'rgba(255,255,255,0.85)',
         border:     '1px solid rgba(0,0,0,0.06)',
@@ -279,7 +247,7 @@ function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
       }}
     >
       <div className="flex w-24 shrink-0 flex-col gap-1">
-        <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
+        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: 'var(--text-primary)' }}>
           {ticker}
         </span>
         <SignalTypeBadge signalType={signalType} />
@@ -287,18 +255,22 @@ function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
 
       <div className="flex-1" />
 
-      <div className="flex w-28 shrink-0 flex-col items-end gap-1.5">
+      {/* Price pill + inline vol badge */}
+      <div className="flex shrink-0 items-center gap-2">
         <PriceChangePill change24h={change24h} />
-        <span className="text-[11px] tabular-nums" style={{ color: '#6d28d9' }}>
+        <span
+          className="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+          style={{ background: 'rgba(109,40,217,0.08)', color: '#6d28d9' }}
+        >
           {rv !== null ? `${rv.toFixed(1)}x vol` : '—'}
         </span>
-        <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: '#f0f0f5' }}>
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${volBarPct}%`, background: 'rgba(109,40,217,0.45)' }}
-          />
-        </div>
       </div>
+
+      {/* Thin volume bar pinned to the card bottom */}
+      <div
+        className="absolute bottom-0 left-0"
+        style={{ height: '2px', width: `${volBarPct}%`, background: 'rgba(109,40,217,0.45)', borderRadius: '0 0 8px 8px' }}
+      />
     </div>
   );
 }
@@ -324,16 +296,18 @@ function PickCard({ ticker, reason, signalType, confidence, change24h, relativeV
       onClick={() => navigate(`/ticker/${ticker}`)}
       onMouseEnter={(e) => {
         e.currentTarget.style.background = 'rgba(248,248,250,0.98)';
-        e.currentTarget.style.boxShadow  = '0 3px 12px rgba(0,0,0,0.10)';
+        e.currentTarget.style.boxShadow  = '0 4px 12px rgba(0,0,0,0.07)';
+        e.currentTarget.style.transform  = 'translateY(-1px)';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = 'rgba(255,255,255,0.90)';
         e.currentTarget.style.boxShadow  = '0 1px 3px rgba(0,0,0,0.06)';
+        e.currentTarget.style.transform  = 'translateY(0)';
       }}
     >
       {/* Top row: ticker + signal badge */}
       <div className="flex items-center justify-between">
-        <span className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+        <span className="text-xl font-bold" style={{ color: 'var(--text-primary)', fontFamily: MONO_FONT }}>
           {ticker}
         </span>
         <span
@@ -341,7 +315,7 @@ function PickCard({ ticker, reason, signalType, confidence, change24h, relativeV
           style={{ background: style.bg, color: style.color }}
         >
           {signalType}
-          <ConfidenceDots level={confidence ?? 1} color={style.color} />
+          <ConfidenceBar level={confidence ?? 1} color={style.border} />
         </span>
       </div>
 
@@ -416,7 +390,7 @@ export default function HotPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+        <h1 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
           Hot Tickers
         </h1>
         <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
@@ -481,7 +455,7 @@ export default function HotPage() {
         style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
       >
         <div className="mb-4 flex flex-wrap items-baseline gap-2">
-          <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+          <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
             Claude's Picks
           </span>
           {runTime && (

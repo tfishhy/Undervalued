@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router-dom';
+import { IconTrendingUp, IconArrowsExchange, IconEye, IconCalendar, IconFileText } from '@tabler/icons-react';
 import { useApi } from '@/hooks/useApi';
 import LoadingSpinner from '@/components/LoadingSpinner';
-import EmptyState from '@/components/EmptyState';
+import { MONO_FONT } from '@/lib/ui';
 
 // Split the flat recap prose into named sections
 function parseRecap(text) {
@@ -42,24 +43,42 @@ function parseRecap(text) {
 }
 
 const SECTION_ICONS = {
-  'Top Movers':        { color: '#dc2626', bg: '#fee2e2' },
-  'Sentiment Shift':   { color: '#2563eb', bg: '#dbeafe' },
-  'Hidden Signals':    { color: '#6366f1', bg: '#ede9fe' },
-  'Tomorrow Watchlist':{ color: '#16a34a', bg: '#dcfce7' },
-  'Daily Recap':       { color: '#6e6e73', bg: '#f4f4f5' },
+  'Top Movers':        { color: '#dc2626', Icon: IconTrendingUp },
+  'Sentiment Shift':   { color: '#2563eb', Icon: IconArrowsExchange },
+  'Hidden Signals':    { color: '#6366f1', Icon: IconEye },
+  'Tomorrow Watchlist':{ color: '#16a34a', Icon: IconCalendar },
+  'Daily Recap':       { color: '#6e6e73', Icon: IconFileText },
 };
 
-// Bold ticker symbols and % changes inline
-function RichText({ text }) {
-  // Split on tickers (2-5 caps), % values, and the first sentence of each paragraph
+// Render recap prose: known tickers become mini clickable pills, % changes stay bold.
+function RichText({ text, knownTickers, navigate }) {
   const parts = text.split(/(\b[A-Z]{2,5}\b|[+-]?\d+\.?\d*%)/g);
   return (
     <>
       {parts.map((part, i) => {
-        const isTicker = /^[A-Z]{2,5}$/.test(part);
+        const isTicker = /^[A-Z]{2,5}$/.test(part) && knownTickers.has(part);
         const isPct    = /^[+-]?\d+\.?\d*%$/.test(part);
-        if (isTicker || isPct) {
-          return <strong key={i} style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{part}</strong>;
+        if (isTicker) {
+          return (
+            <span
+              key={i}
+              onClick={(e) => { e.stopPropagation(); navigate(`/ticker/${part}`); }}
+              style={{
+                background:   'rgba(99,102,241,0.08)',
+                borderRadius: '4px',
+                padding:      '1px 5px',
+                fontWeight:   600,
+                fontFamily:   MONO_FONT,
+                color:        'var(--brand)',
+                cursor:       'pointer',
+              }}
+            >
+              {part}
+            </span>
+          );
+        }
+        if (isPct) {
+          return <strong key={i} style={{ color: 'var(--text-primary)', fontWeight: 600, fontFamily: MONO_FONT }}>{part}</strong>;
         }
         return <span key={i}>{part}</span>;
       })}
@@ -67,13 +86,15 @@ function RichText({ text }) {
   );
 }
 
-function SectionCard({ label, content }) {
+function SectionCard({ label, content, knownTickers, navigate }) {
   const style = SECTION_ICONS[label] ?? SECTION_ICONS['Daily Recap'];
+  const { Icon } = style;
 
   return (
     <div style={{
       background:   '#ffffff',
       border:       '1px solid rgba(0,0,0,0.07)',
+      borderLeft:   `4px solid ${style.color}`,
       borderRadius: '16px',
       overflow:     'hidden',
       display:      'flex',
@@ -82,13 +103,16 @@ function SectionCard({ label, content }) {
       <div style={{
         padding:      '12px 20px',
         borderBottom: '1px solid rgba(0,0,0,0.06)',
-        background:   style.bg,
+        display:      'flex',
+        alignItems:   'center',
+        gap:          '7px',
       }}>
+        <Icon size={14} stroke={2} style={{ color: style.color, flexShrink: 0 }} />
         <span style={{
           fontSize:      '11px',
           fontWeight:    600,
           textTransform: 'uppercase',
-          letterSpacing: '0.07em',
+          letterSpacing: '0.08em',
           color:         style.color,
         }}>
           {label}
@@ -97,7 +121,7 @@ function SectionCard({ label, content }) {
 
       <div style={{ padding: '20px', flex: 1 }}>
         <p style={{ fontSize: '14px', lineHeight: 1.8, color: 'var(--text-secondary)', margin: 0 }}>
-          <RichText text={content} />
+          <RichText text={content} knownTickers={knownTickers} navigate={navigate} />
         </p>
       </div>
     </div>
@@ -150,6 +174,16 @@ export default function RecapPage() {
   const textToRender = recapText ?? EXAMPLE_RECAP;
   const sections    = parseRecap(textToRender);
 
+  // Known ticker symbols to turn into clickable pills within the prose.
+  const knownTickers = new Set(
+    isExample
+      ? ['MU', 'SPCE', 'IBM', 'LASE', 'HBM']
+      : [
+          ...watchlist,
+          ...((data?.tickers ?? []).map(t => (typeof t === 'string' ? t : t.ticker)).filter(Boolean)),
+        ],
+  );
+
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
   });
@@ -161,7 +195,7 @@ export default function RecapPage() {
 
       {/* HEADER */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <h1 style={{ fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)' }}>
+        <h1 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
           Daily Recap
         </h1>
         <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
@@ -207,7 +241,7 @@ export default function RecapPage() {
         gap:                 '14px',
       }}>
         {sections.map((s) => (
-          <SectionCard key={s.label} label={s.label} content={s.content} />
+          <SectionCard key={s.label} label={s.label} content={s.content} knownTickers={knownTickers} navigate={navigate} />
         ))}
       </div>
 

@@ -1,20 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
 import LoadingSpinner from '@/components/LoadingSpinner';
-
-const SENTIMENT_BORDER = {
-  bullish: '#86efac',
-  bearish: '#fca5a5',
-  neutral: '#fde68a',
-  mixed:   '#93c5fd',
-};
-
-const SENTIMENT_STYLES = {
-  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
-  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
-  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
-  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
-};
+import { SentimentBadge, PriceChangePill, SENTIMENT_ROW_BORDER, MONO_FONT } from '@/lib/ui';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -46,27 +33,28 @@ function changeLabel(change24h) {
 // ── sub-components ────────────────────────────────────────────────────────────
 
 const STAT_STYLES = {
-  'Hot':      { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#b91c1c' },
-  'Slept-On': { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#1d4ed8' },
-  'Gems':     { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#92400e' },
-  'Last Run': { bg: '#fafafa', border: 'rgba(0,0,0,0.07)', num: '#374151' },
+  'Hot':      { accent: '#6366f1', num: '#b91c1c' },
+  'Slept-On': { accent: '#2563eb', num: '#1d4ed8' },
+  'Gems':     { accent: '#16a34a', num: '#92400e' },
+  'Last Run': { accent: '#ca8a04', num: '#374151' },
 };
 
 function StatPill({ label, value }) {
   const s = STAT_STYLES[label] ?? STAT_STYLES['Last Run'];
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
-      padding: '14px 24px',
-      background: s.bg,
+      display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '4px',
+      padding: '12px 20px',
+      background: '#fafafa',
       borderRadius: '12px',
-      border: `1px solid ${s.border}`,
+      border: '1px solid rgba(0,0,0,0.07)',
+      borderLeft: `3px solid ${s.accent}`,
       minWidth: '90px',
     }}>
-      <span style={{ fontSize: '26px', fontWeight: 800, lineHeight: 1, color: s.num, letterSpacing: '-0.02em' }}>
+      <span style={{ fontSize: '28px', fontWeight: 700, lineHeight: 1, color: s.num, letterSpacing: '-0.02em', fontFamily: MONO_FONT }}>
         {value ?? '—'}
       </span>
-      <span style={{ fontSize: '10px', fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+      <span style={{ fontSize: '10px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
         {label}
       </span>
     </div>
@@ -75,8 +63,8 @@ function StatPill({ label, value }) {
 
 function SectionTitle({ children, action }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: '14px' }}>
-      <h2 style={{ fontSize: '15px', fontWeight: 700, color: '#111827', margin: 0, letterSpacing: '-0.01em' }}>{children}</h2>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+      <h2 style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)', margin: 0, letterSpacing: '0.04em', textTransform: 'uppercase' }}>{children}</h2>
       {action}
     </div>
   );
@@ -104,27 +92,26 @@ function WatchlistPill({ sym, change24h, navigate }) {
       onClick={() => sym && navigate(`/ticker/${sym}`)}
       style={{
         display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0,
-        background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)',
+        background: '#fafafa', border: '1px solid rgba(0,0,0,0.08)',
         borderRadius: '999px', padding: '7px 16px', cursor: 'pointer',
-        transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-        transform: 'translateY(0)',
+        transition: 'all 0.15s ease',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-2px)';
-        e.currentTarget.style.background = '#eaf0fb';
-        e.currentTarget.style.borderColor = 'rgba(99,141,210,0.25)';
-        e.currentTarget.style.boxShadow = '0 4px 12px rgba(99,141,210,0.15)';
+        e.currentTarget.style.background = '#ffffff';
+        e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.08)';
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.transform = 'translateY(0)';
-        e.currentTarget.style.background = '#ffffff';
-        e.currentTarget.style.borderColor = 'rgba(0,0,0,0.08)';
+        e.currentTarget.style.background = '#fafafa';
         e.currentTarget.style.boxShadow = 'none';
       }}
     >
-        <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>{sym}</span>
+      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>{sym}</span>
       {str && (
-        <span style={{ fontSize: '12px', fontWeight: 500, color: pos ? 'var(--bullish)' : 'var(--bearish)' }}>
+        <span style={{
+          fontSize: '12px', fontWeight: 600,
+          fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums',
+          color: pos ? '#15803d' : '#b91c1c',
+        }}>
           {str}
         </span>
       )}
@@ -133,11 +120,7 @@ function WatchlistPill({ sym, change24h, navigate }) {
 }
 
 function TickerRow({ t, navigate }) {
-  const sentiment   = SENTIMENT_STYLES[t.sentiment?.toLowerCase()];
-  const borderColor = SENTIMENT_BORDER[t.sentiment?.toLowerCase()] ?? 'transparent';
-  const n           = fmt(t.change24h);
-  const isPos       = n !== null && n >= 0;
-  const changeStr   = n !== null ? `${isPos ? '+' : ''}${n.toFixed(2)}%` : null;
+  const borderColor = SENTIMENT_ROW_BORDER[t.sentiment?.toLowerCase()] ?? 'transparent';
 
   return (
     <div
@@ -150,49 +133,31 @@ function TickerRow({ t, navigate }) {
         border: '1px solid transparent',
         borderLeft: `3px solid ${borderColor}`,
         cursor: 'pointer',
-        transition: 'background 0.12s, transform 0.12s ease',
+        transition: 'background 0.12s ease',
         overflow: 'hidden',
         minWidth: 0,
-        transform: 'translateX(0)',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.background = '#f7f7f5';
-        e.currentTarget.style.border = '1px solid rgba(0,0,0,0.08)';
-        e.currentTarget.style.borderLeft = `3px solid ${borderColor}`;
-        e.currentTarget.style.transform = 'translateX(3px)';
+        e.currentTarget.style.background = 'rgba(99,102,241,0.03)';
+        e.currentTarget.querySelector('[data-arrow]').style.opacity = '1';
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.background = 'transparent';
-        e.currentTarget.style.border = '1px solid transparent';
-        e.currentTarget.style.borderLeft = `3px solid ${borderColor}`;
-        e.currentTarget.style.transform = 'translateX(0)';
+        e.currentTarget.querySelector('[data-arrow]').style.opacity = '0';
       }}
     >
-      <span style={{ fontSize: '14px', fontWeight: 700, color: '#1d1d1f', width: '64px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
+      <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: '#1d1d1f', width: '64px', flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>
         {t.ticker}
       </span>
       <span style={{ width: '72px', flexShrink: 0 }}>
-        {sentiment && (
-          <span style={{ background: sentiment.bg, color: sentiment.color, borderRadius: '999px', padding: '2px 10px', fontSize: '11px', fontWeight: 500 }}>
-            {sentiment.label}
-          </span>
-        )}
+        <SentimentBadge sentiment={t.sentiment} />
       </span>
       <span style={{ flex: 1, minWidth: 0 }} />
-      <span style={{ fontSize: '11px', color: '#c0c0c8', flexShrink: 0, width: '90px', textAlign: 'right' }}>
-        click to explore
+      <span data-arrow style={{ fontSize: '11px', color: 'var(--brand)', flexShrink: 0, opacity: 0, transition: 'opacity 0.15s ease' }}>
+        →
       </span>
-      <span style={{ width: '80px', flexShrink: 0, display: 'flex', justifyContent: 'flex-end' }}>
-        {changeStr && (
-          <span style={{
-            borderRadius: '999px', padding: '3px 10px',
-            fontSize: '12px', fontWeight: 600,
-            background: isPos ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-            color:      isPos ? 'var(--bullish)' : 'var(--bearish)',
-          }}>
-            {changeStr}
-          </span>
-        )}
+      <span style={{ flexShrink: 0, display: 'flex', justifyContent: 'flex-end' }}>
+        <PriceChangePill change24h={t.change24h} />
       </span>
     </div>
   );
@@ -274,7 +239,7 @@ export default function Dashboard() {
         {/* Title row */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
           <div>
-            <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#111827', margin: 0, letterSpacing: '-0.03em' }}>
+            <h1 style={{ fontSize: '22px', fontWeight: 600, color: '#111827', margin: 0, letterSpacing: '-0.3px' }}>
               What Reddit Is Watching
             </h1>
             <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0' }}>
