@@ -1,41 +1,40 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
-const BASE_URL = 'http://localhost:3001/api';
+export const API_BASE = import.meta.env.VITE_API_URL ?? '/api';
+
+// Responses are kept for the session, so going back to a page shows its last data at once
+// while a fresh copy loads behind it.
+const cache = new Map();
 
 export function useApi(endpoint) {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [state, setState] = useState(() => {
+    const hit = endpoint ? cache.get(endpoint) : undefined;
+    return { data: hit ?? null, loading: !hit && !!endpoint, error: null };
+  });
 
   useEffect(() => {
-    if (!endpoint) return;
-
+    if (!endpoint) { setState({ data: null, loading: false, error: null }); return undefined; }
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    const hit = cache.get(endpoint);
+    setState({ data: hit ?? null, loading: !hit, error: null });
 
-    fetch(`${BASE_URL}${endpoint}`)
+    fetch(`${API_BASE}${endpoint}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
       })
       .then((json) => {
-        if (!cancelled) {
-          setData(json);
-          setLoading(false);
-        }
+        cache.set(endpoint, json);
+        if (!cancelled) setState({ data: json, loading: false, error: null });
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err.message);
-          setLoading(false);
-        }
+        if (!cancelled) setState((s) => ({ data: s.data, loading: false, error: err.message }));
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [endpoint]);
 
-  return { data, loading, error };
+  return state;
 }
+
+export function clearApiCache() { cache.clear(); }

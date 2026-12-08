@@ -1,481 +1,232 @@
-import { useState, useEffect } from 'react';
-import {
-  ComposedChart, Area, Line,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-} from 'recharts';
-import { useApi } from '@/hooks/useApi';
-import LoadingSpinner from '@/components/LoadingSpinner';
-import EmptyState from '@/components/EmptyState';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { API_BASE, useApi } from '@/hooks/useApi';
+import { Empty, PageHead, PageLoading, SectionHead } from '@/lib/ui';
+import { SortWords } from '@/components/SortWords';
+import { money, num, pct, shortDate, signedMoney } from '@/lib/format';
 
-// ── Formatting helpers ────────────────────────────────────────────────────────
+// colours for the allocation squares: ink, orange, then quieter tones
+const PALETTE = ['#0f1115', '#e8743b', '#5b6472', '#c9a227', '#3f7cac', '#8b5e3c', '#17804a', '#a3a9b3', '#b5452f', '#6b5ca5'];
 
-function fmt(v) {
-  const n = Number(v);
-  return isNaN(n) || v == null ? null : n;
-}
-
-function fmtDollar(v, opts = {}) {
-  const n = fmt(v);
-  if (n === null) return '—';
-  const abs = Math.abs(n).toFixed(opts.decimals ?? 2);
-  return n < 0 ? `-$${abs}` : `$${abs}`;
-}
-
-function fmtPct(v) {
-  const n = fmt(v);
-  if (n === null) return '';
-  return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
-}
-
-function fmtDate(iso) {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-// ── Shared tab bar (matches existing SortControl style) ───────────────────────
-
-function TabBar({ options, value, onChange, fontSize = '13px', gap = '20px' }) {
+function Stat({ label, value, tone }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap, flexWrap: 'wrap' }}>
-      {options.map((opt) => {
-        const isActive = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            onClick={() => onChange(opt.value)}
-            style={{
-              fontSize,
-              fontWeight: isActive ? 600 : 400,
-              background: 'none',
-              border: 'none',
-              borderBottom: isActive ? '1.5px solid var(--text-primary)' : '1.5px solid transparent',
-              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              padding: '0 0 3px 0',
-              transition: 'color 0.1s',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+    <div className="stat">
+      <span className="eyebrow eyebrow--muted">{label}</span>
+      <span className="stat__value" style={tone ? { color: `var(--${tone})` } : undefined}>{value}</span>
     </div>
   );
 }
 
-// ── PnL header bar ────────────────────────────────────────────────────────────
-
-function PnLBar({ sim }) {
-  const pnl    = fmt(sim.pnl) ?? 0;
-  const isPos  = pnl >= 0;
-  const pnlStr = `${isPos ? '+' : ''}${fmtDollar(pnl)} (${fmtPct(sim.pnlPercent)})`;
-
-  return (
-    <div style={{
-      background: '#ffffff',
-      border: '1px solid rgba(0,0,0,0.07)',
-      borderRadius: '16px',
-      padding: '20px 28px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      flexWrap: 'wrap',
-      gap: '16px',
-    }}>
-      <span style={{
-        fontSize: '18px', fontWeight: 700,
-        color: 'var(--text-primary)', fontFamily: 'var(--font-heading)',
-      }}>
-        {sim.name}
-      </span>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '32px', flexWrap: 'wrap' }}>
-        {[
-          { label: 'Total Invested', value: fmtDollar(sim.totalInvested), color: 'var(--text-primary)' },
-          { label: 'Current Value',  value: fmtDollar(sim.currentValue),  color: 'var(--text-primary)' },
-          { label: 'P&L',            value: pnlStr, color: isPos ? 'var(--bullish)' : 'var(--bearish)' },
-        ].map(({ label, value, color }) => (
-          <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{
-              fontSize: '11px', fontWeight: 600, textTransform: 'uppercase',
-              letterSpacing: '0.05em', color: 'var(--text-secondary)',
-            }}>
-              {label}
-            </span>
-            <span style={{
-              fontSize: '18px', fontWeight: 700,
-              color, fontVariantNumeric: 'tabular-nums',
-            }}>
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ── Portfolio chart ───────────────────────────────────────────────────────────
-
-function CustomTooltip({ active, payload }) {
+function Tip({ active, payload }) {
   if (!active || !payload?.length) return null;
-  const d   = payload[0]?.payload ?? {};
+  const d = payload[0].payload;
   const pnl = (d.portfolioValue ?? 0) - (d.totalInvested ?? 0);
-  const pos = pnl >= 0;
   return (
-    <div style={{
-      background: '#ffffff', border: '1px solid rgba(0,0,0,0.08)',
-      borderRadius: '10px', padding: '12px 14px',
-      boxShadow: '0 2px 8px rgba(0,0,0,0.08)', fontSize: '12px',
-    }}>
-      <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
-        {fmtDate(d.date)}
-      </div>
-      <div style={{ color: 'var(--text-secondary)' }}>Invested: {fmtDollar(d.totalInvested)}</div>
-      <div style={{ color: 'var(--text-secondary)' }}>Value: {fmtDollar(d.portfolioValue)}</div>
-      <div style={{ fontWeight: 600, color: pos ? '#22c55e' : '#ef4444', marginTop: '4px' }}>
-        P&L: {pos ? '+' : ''}{fmtDollar(pnl)}
-      </div>
+    <div className="tip">
+      <b>{shortDate(d.date)}</b>
+      <div><span>Value</span><span>{money(d.portfolioValue)}</span></div>
+      <div><span>Invested</span><span>{money(d.totalInvested)}</span></div>
+      <div><span>P&amp;L</span><span style={{ color: pnl >= 0 ? '#4cc483' : '#ff7a7a' }}>{signedMoney(pnl)}</span></div>
     </div>
   );
 }
 
-function PortfolioChart({ historyData, isPositive, loading }) {
-  const lineColor = isPositive ? '#22c55e' : '#ef4444';
-  const gradId    = isPositive ? 'sim-grad-green' : 'sim-grad-red';
-
-  if (loading) {
-    return (
-      <div style={{
-        background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
-        borderRadius: '16px', height: '280px',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>Loading chart…</span>
-      </div>
-    );
-  }
-
-  if (!historyData?.length) return null;
-
-  const chartData = historyData.map(d => ({ ...d, dateLabel: fmtDate(d.date) }));
-
+function Plot({ history }) {
+  if (!history?.length) return null;
+  const data = history.map((d) => ({ ...d, label: shortDate(d.date) }));
   return (
-    <div style={{
-      background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
-      borderRadius: '16px', padding: '20px 12px 12px',
-    }}>
-      <ResponsiveContainer width="100%" height={240}>
-        <ComposedChart data={chartData} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+    <div className="plot">
+      <div className="plot__legend">
+        <span><i style={{ '--c': 'var(--ink)' }} />Portfolio value</span>
+        <span><i className="dash" style={{ '--c': 'var(--orange)' }} />Money put in</span>
+      </div>
+      <ResponsiveContainer width="100%" height={300}>
+        <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
           <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%"  stopColor={lineColor} stopOpacity={0.15} />
-              <stop offset="95%" stopColor={lineColor} stopOpacity={0} />
+            <linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#0f1115" stopOpacity={0.12} />
+              <stop offset="100%" stopColor="#0f1115" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.05)" vertical={false} />
-          <XAxis
-            dataKey="dateLabel"
-            tick={{ fontSize: 11, fill: '#6e6e73' }}
-            axisLine={false} tickLine={false}
-          />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'rgba(15,17,21,0.55)' }} axisLine={{ stroke: 'rgba(15,17,21,0.12)' }} tickLine={false} />
           <YAxis
-            tick={{ fontSize: 11, fill: '#6e6e73' }}
-            axisLine={false} tickLine={false}
-            tickFormatter={v => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`}
-            width={56}
+            tick={{ fontSize: 11, fill: 'rgba(15,17,21,0.55)' }} axisLine={false} tickLine={false} width={56}
+            tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`}
           />
-          <Tooltip content={<CustomTooltip />} />
-          {/* Dashed reference line: total invested */}
-          <Line
-            type="monotone"
-            dataKey="totalInvested"
-            stroke="rgba(0,0,0,0.18)"
-            strokeWidth={1.5}
-            strokeDasharray="5 4"
-            dot={false}
-            activeDot={false}
-            legendType="none"
-          />
-          {/* Portfolio value area */}
-          <Area
-            type="monotone"
-            dataKey="portfolioValue"
-            stroke={lineColor}
-            strokeWidth={2}
-            fill={`url(#${gradId})`}
-            dot={false}
-            activeDot={{ r: 4, fill: lineColor, strokeWidth: 0 }}
-          />
+          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(15,17,21,0.25)', strokeWidth: 1 }} />
+          <Line type="stepAfter" dataKey="totalInvested" stroke="#e8743b" strokeWidth={1.5} strokeDasharray="4 3" dot={false} activeDot={false} />
+          <Area type="monotone" dataKey="portfolioValue" stroke="#0f1115" strokeWidth={2} fill="url(#sim-fill)" dot={false} activeDot={{ r: 4, fill: '#e8743b', stroke: '#0f1115', strokeWidth: 1.5 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-// ── Holdings table for a single day ──────────────────────────────────────────
+/** What the money is in now: one bar of squares and a legend, after mllr.ca. */
+function Allocation({ holdings }) {
+  const byTicker = useMemo(() => {
+    const m = new Map();
+    for (const h of holdings) m.set(h.ticker, (m.get(h.ticker) ?? 0) + (num(h.currentValue) ?? 0));
+    const total = [...m.values()].reduce((a, b) => a + b, 0) || 1;
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([ticker, value], i) => ({
+      ticker, value, share: value / total, c: PALETTE[Math.min(i, PALETTE.length - 1)],
+    }));
+  }, [holdings]);
 
-const COL_WIDTHS = '80px 90px 80px 80px 100px 100px 90px';
-const COL_HEADERS = ['Ticker', 'Bought at', 'Shares', 'Cost', 'Current', 'Value', 'P&L'];
-
-function HoldingsTable({ holdings }) {
-  if (!holdings?.length) {
-    return (
-      <p style={{ fontSize: '13px', color: 'var(--text-secondary)', padding: '12px 0 0' }}>
-        No holdings for this date.
-      </p>
-    );
-  }
+  const top = byTicker.slice(0, 9);
+  const other = byTicker.slice(9);
+  const rows = other.length
+    ? [...top, { ticker: `${other.length} others`, value: other.reduce((a, b) => a + b.value, 0), share: other.reduce((a, b) => a + b.share, 0), c: '#c4c8ce', other: true }]
+    : top;
 
   return (
-    <div style={{ overflowX: 'auto' }}>
-      {/* Header */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: COL_WIDTHS,
-        padding: '6px 12px', borderBottom: '1px solid rgba(0,0,0,0.07)', minWidth: '620px',
-      }}>
-        {COL_HEADERS.map(col => (
-          <span key={col} style={{
-            fontSize: '11px', fontWeight: 600, textTransform: 'uppercase',
-            letterSpacing: '0.05em', color: 'var(--text-secondary)',
-          }}>
-            {col}
-          </span>
-        ))}
+    <div>
+      <div className="alloc__bar" aria-hidden>
+        {rows.map((r) => <i key={r.ticker} style={{ '--c': r.c, flex: r.share }} title={r.ticker} />)}
       </div>
-
-      {/* Rows */}
-      {holdings.map((h, i) => {
-        const pos = (fmt(h.pnl) ?? 0) >= 0;
-        return (
-          <div key={`${h.ticker}-${i}`} style={{
-            display: 'grid', gridTemplateColumns: COL_WIDTHS,
-            padding: '10px 12px', fontSize: '13px', minWidth: '620px',
-            borderBottom: i < holdings.length - 1 ? '1px solid rgba(0,0,0,0.04)' : 'none',
-          }}>
-            <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{h.ticker}</span>
-            <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmtDollar(h.priceAtBuy)}
-            </span>
-            <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmt(h.shares)?.toFixed(4) ?? '—'}
-            </span>
-            <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmtDollar(h.costBasis)}
-            </span>
-            <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmtDollar(h.currentPrice)}
-            </span>
-            <span style={{ fontWeight: 600, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-              {fmtDollar(h.currentValue)}
-            </span>
-            <span style={{
-              fontWeight: 600, fontVariantNumeric: 'tabular-nums',
-              color: pos ? 'var(--bullish)' : 'var(--bearish)',
-            }}>
-              {pos ? '+' : ''}{fmtDollar(h.pnl)}
-            </span>
-          </div>
-        );
-      })}
+      <ul className="alloc__list">
+        {rows.map((r) => (
+          <li key={r.ticker} style={{ '--c': r.c }}>
+            {r.other ? <b style={{ fontWeight: 500, color: 'var(--muted)' }}>{r.ticker}</b> : <Link to={`/ticker/${r.ticker}`}><b>{r.ticker}</b></Link>}
+            <span>{money(r.value)}</span>
+            <span>{Math.round(r.share * 100)}%</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-const BASE_URL = 'http://localhost:3001/api';
-
-// ── Page ─────────────────────────────────────────────────────────────────────
+function Holdings({ rows }) {
+  return (
+    <div className="scroll-x">
+      <div className="table holdings" role="table">
+        <div className="thead" role="row">
+          <span>Ticker</span><span className="r">Bought at</span><span className="r">Shares</span><span className="r">Cost</span>
+          <span className="r">Now</span><span className="r">Value</span><span className="r">P&amp;L</span>
+        </div>
+        {rows.map((h, i) => {
+          const p = num(h.pnl) ?? 0;
+          return (
+            <Link key={`${h.ticker}-${i}`} to={`/ticker/${h.ticker}`} className="trow" role="row">
+              <b>{h.ticker}</b>
+              <span className="r">{money(h.priceAtBuy)}</span>
+              <span className="r">{num(h.shares)?.toFixed(4) ?? '—'}</span>
+              <span className="r">{money(h.costBasis)}</span>
+              <span className="r">{money(h.currentPrice)}</span>
+              <span className="r" style={{ color: 'var(--ink)', fontWeight: 600 }}>{money(h.currentValue)}</span>
+              <span className={`r chg chg--${Math.abs(p) < 0.005 ? 'flat' : p > 0 ? 'up' : 'down'}`}>{signedMoney(p)}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function SimulationPage() {
-  const [activeSimIdx,  setActiveSimIdx]  = useState(0);
-  const [activeDateIdx, setActiveDateIdx] = useState(0);
-  const [refetchKey,    setRefetchKey]    = useState(0);
-  const [backfilling,   setBackfilling]   = useState(false);
-  const [backfillMsg,   setBackfillMsg]   = useState(null);
+  const [simIdx, setSimIdx] = useState(0);
+  const [dateIdx, setDateIdx] = useState(0);
+  const [version, setVersion] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState(null);
 
-  // Reset date tab when switching simulations
-  useEffect(() => { setActiveDateIdx(0); }, [activeSimIdx]);
+  useEffect(() => { setDateIdx(0); }, [simIdx]);
 
-  // Append refetchKey as query param to bust cache after backfill
-  const { data: simsData, loading: simsLoading } = useApi(
-    `/simulations${refetchKey > 0 ? `?v=${refetchKey}` : ''}`
-  );
+  const { data: sims, loading } = useApi(`/simulations${version ? `?v=${version}` : ''}`);
+  const sim = sims?.[simIdx] ?? null;
+  const { data: history } = useApi(sim?.id != null ? `/simulations/${sim.id}/history${version ? `?v=${version}` : ''}` : null);
 
-  async function handleBackfill() {
-    setBackfilling(true);
-    setBackfillMsg(null);
+  async function sync() {
+    setSyncing(true);
+    setSyncMsg(null);
     try {
-      const res = await fetch(`${BASE_URL}/simulations/backfill`, { method: 'POST' });
+      const res = await fetch(`${API_BASE}/simulations/backfill`, { method: 'POST' });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? 'Backfill failed');
-      setBackfillMsg(`Loaded ${json.daysProcessed} day(s) of data.`);
-      setRefetchKey(k => k + 1);
+      if (!res.ok) throw new Error(json.error ?? 'Sync failed');
+      setSyncMsg(`Loaded ${json.daysProcessed} day${json.daysProcessed === 1 ? '' : 's'} of picks.`);
+      setVersion((v) => v + 1);
     } catch (err) {
-      setBackfillMsg(`Error: ${err.message}`);
+      setSyncMsg(`Couldn't sync: ${err.message}`);
     } finally {
-      setBackfilling(false);
+      setSyncing(false);
     }
   }
 
-  const activeSim   = simsData?.[activeSimIdx] ?? null;
-  const activeSimId = activeSim?.id ?? null;
+  const days = useMemo(() => {
+    const m = new Map();
+    for (const h of sim?.holdings ?? []) {
+      if (!m.has(h.date)) m.set(h.date, []);
+      m.get(h.date).push(h);
+    }
+    return [...m.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, rows]) => ({ date, rows }));
+  }, [sim]);
 
-  const { data: historyData, loading: historyLoading } = useApi(
-    activeSimId != null ? `/simulations/${activeSimId}/history` : null
+  if (loading && !sims) return <PageLoading />;
+
+  const pnl = num(sim?.pnl) ?? 0;
+  const tone = Math.abs(pnl) < 0.005 ? undefined : pnl > 0 ? 'up' : 'down';
+  const syncButton = (
+    <button type="button" className="btn btn--ghost" onClick={sync} disabled={syncing}>
+      {syncing ? 'Syncing…' : '↻ Sync from scans'}
+    </button>
   );
 
-  // Group this sim's holdings by date, most recent first
-  const holdingsByDate = (() => {
-    if (!activeSim?.holdings?.length) return [];
-    const map = new Map();
-    for (const h of activeSim.holdings) {
-      if (!map.has(h.date)) map.set(h.date, []);
-      map.get(h.date).push(h);
-    }
-    return [...map.entries()]
-      .sort(([a], [b]) => b.localeCompare(a))
-      .map(([date, holdings]) => ({ date, holdings }));
-  })();
-
-  const isPositive  = (fmt(activeSim?.pnl) ?? 0) >= 0;
-  const simTabs     = (simsData ?? []).map((s, i) => ({ value: i, label: s.name }));
-  const dateTabs    = holdingsByDate.map((d, i) => ({ value: i, label: fmtDate(d.date) }));
-  const dayHoldings = holdingsByDate[activeDateIdx]?.holdings ?? [];
-
-  if (simsLoading) return <LoadingSpinner />;
-
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="page">
+      <PageHead
+        eyebrow="Paper portfolios · $1,000 a month"
+        light="what if you"
+        heavy="bought it"
+        lede="each strategy buys its picks every morning near the open and never sells. no fees, no timing, just the signal."
+        aside={sim?.holdings?.length > 0 && syncButton}
+      />
+      {syncMsg && <div className="note" style={{ marginTop: 24 }}>{syncMsg}</div>}
 
-      {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <h1 style={{
-            fontSize: '26px', fontWeight: 700, color: 'var(--text-primary)',
-            margin: 0, letterSpacing: '-0.02em', fontFamily: 'var(--font-heading)',
-          }}>
-            Simulations
-          </h1>
-          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
-            Hypothetical $1,000/month buy-and-hold portfolios seeded by daily pipeline picks. No selling — positions held indefinitely.
-          </p>
+      {sims?.length > 1 && (
+        <div style={{ marginTop: 32 }}>
+          <SortWords label="Strategy" options={sims.map((s, i) => ({ value: i, label: s.name }))} value={simIdx} onChange={setSimIdx} />
         </div>
-
-        <button
-          onClick={handleBackfill}
-          disabled={backfilling}
-          style={{
-            background: 'none',
-            border: '1px solid rgba(0,0,0,0.10)',
-            borderRadius: '8px',
-            padding: '7px 14px',
-            fontSize: '13px',
-            fontWeight: 500,
-            color: backfilling ? 'var(--text-secondary)' : 'var(--brand)',
-            cursor: backfilling ? 'not-allowed' : 'pointer',
-            flexShrink: 0,
-            transition: 'border-color 0.12s, color 0.12s',
-          }}
-          onMouseEnter={e => { if (!backfilling) e.currentTarget.style.borderColor = 'var(--brand)'; }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = 'rgba(0,0,0,0.10)'; }}
-        >
-          {backfilling ? 'Loading…' : '↻ Sync from pipeline data'}
-        </button>
-      </div>
-
-      {/* Simulation selector tabs */}
-      {simTabs.length > 0 && (
-        <TabBar options={simTabs} value={activeSimIdx} onChange={setActiveSimIdx} fontSize="14px" gap="24px" />
       )}
 
-      {!activeSim || activeSim.holdings.length === 0 ? (
-        <div style={{
-          background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
-          borderRadius: '16px', padding: '40px 24px',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '20px',
-        }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', textAlign: 'center' }}>
-            <svg className="h-12 w-12 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24" style={{ color: 'var(--text-secondary)' }}>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                d="M3 13.5l5.25-5.25L12 12l5.25-5.25L21 10.5M3 19.5h18" />
-            </svg>
-            <p style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)', margin: 0 }}>
-              No holdings yet
-            </p>
-            <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0, maxWidth: '340px' }}>
-              New holdings are added after the morning scan (~8:30 AM EDT), priced near market open. You can also load from existing pipeline data right now.
-            </p>
-          </div>
-
-          <button
-            onClick={handleBackfill}
-            disabled={backfilling}
-            style={{
-              background: backfilling ? 'rgba(99,102,241,0.5)' : 'var(--brand)',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: '999px',
-              padding: '10px 24px',
-              fontSize: '14px',
-              fontWeight: 600,
-              cursor: backfilling ? 'not-allowed' : 'pointer',
-              transition: 'background 0.15s',
-            }}
-          >
-            {backfilling ? 'Loading data…' : 'Populate from existing data'}
-          </button>
-
-          {backfillMsg && (
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-              {backfillMsg}
-            </p>
-          )}
+      {!sim || !sim.holdings?.length ? (
+        <div className="section" style={{ marginTop: 40 }}>
+          <Empty title="No holdings yet" action={syncButton}>
+            New positions are added after the morning scan, priced near the open. You can also build them from past scans now.
+          </Empty>
         </div>
       ) : (
         <>
-          {/* PnL header */}
-          <PnLBar sim={activeSim} />
+          <div className="stats rise" style={{ '--n': 4, marginTop: 32, borderTop: 'var(--rule)' }}>
+            <Stat label="Put in" value={money(sim.totalInvested)} />
+            <Stat label="Worth now" value={money(sim.currentValue)} />
+            <Stat label="P&L" value={signedMoney(pnl)} tone={tone} />
+            <Stat label="Return" value={pct(sim.pnlPercent)} tone={tone} />
+          </div>
 
-          {/* Portfolio chart */}
-          <PortfolioChart
-            historyData={historyData}
-            isPositive={isPositive}
-            loading={historyLoading}
-          />
+          <div className="section split split--wide">
+            <section>
+              <SectionHead eyebrow={sim.name} light="over" heavy="time" />
+              <Plot history={history} />
+            </section>
+            <section>
+              <SectionHead eyebrow={`${new Set(sim.holdings.map((h) => h.ticker)).size} tickers`} light="where it" heavy="sits" />
+              <div style={{ borderTop: 'var(--rule)', paddingTop: 24 }}><Allocation holdings={sim.holdings} /></div>
+            </section>
+          </div>
 
-          {/* Daily picks history */}
-          {holdingsByDate.length > 0 && (
-            <div style={{
-              background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)',
-              borderRadius: '16px', padding: '20px 24px',
-              display: 'flex', flexDirection: 'column', gap: '16px',
-            }}>
-              <div style={{
-                display: 'flex', alignItems: 'center',
-                justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px',
-              }}>
-                <span style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Daily Picks
-                </span>
-                <div style={{ overflowX: 'auto', maxWidth: '100%', paddingBottom: '2px' }}>
-                  <TabBar
-                    options={dateTabs}
-                    value={activeDateIdx}
-                    onChange={setActiveDateIdx}
-                    fontSize="12px"
-                    gap="14px"
-                  />
-                </div>
-              </div>
-
-              <HoldingsTable holdings={dayHoldings} />
-            </div>
-          )}
+          <section className="section">
+            <SectionHead
+              eyebrow={`${days.length} trading day${days.length === 1 ? '' : 's'}`}
+              light="daily"
+              heavy="buys"
+              action={days.length > 1 && <SortWords label="Day" options={days.map((d, i) => ({ value: i, label: shortDate(d.date) }))} value={dateIdx} onChange={setDateIdx} />}
+            />
+            <Holdings rows={days[dateIdx]?.rows ?? []} />
+          </section>
         </>
       )}
-
     </div>
   );
 }
