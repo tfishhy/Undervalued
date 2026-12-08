@@ -6,8 +6,11 @@ import { Empty, PageHead, PageLoading, SectionHead } from '@/lib/ui';
 import { SortWords } from '@/components/SortWords';
 import { money, num, pct, shortDate, signedMoney } from '@/lib/format';
 
-// colours for the allocation squares: ink, orange, then quieter tones
-const PALETTE = ['#0f1115', '#e8743b', '#5b6472', '#c9a227', '#3f7cac', '#8b5e3c', '#17804a', '#a3a9b3', '#b5452f', '#6b5ca5'];
+// colours for the allocation squares: forest, brass, then quieter tones from the same family
+const PALETTE = ['#10241b', '#c8962e', '#3f6b55', '#8a6418', '#7fa38c', '#5a4a2a', '#b9a36a', '#2e4a3c', '#a8b5a0', '#d9c48f'];
+const INK = '#10241b';
+const BRASS = '#c8962e';
+const AXIS = 'rgba(16,36,27,0.56)';
 
 function Stat({ label, value, tone }) {
   return (
@@ -27,7 +30,7 @@ function Tip({ active, payload }) {
       <b>{shortDate(d.date)}</b>
       <div><span>Value</span><span>{money(d.portfolioValue)}</span></div>
       <div><span>Invested</span><span>{money(d.totalInvested)}</span></div>
-      <div><span>P&amp;L</span><span style={{ color: pnl >= 0 ? '#4cc483' : '#ff7a7a' }}>{signedMoney(pnl)}</span></div>
+      <div><span>P&amp;L</span><span style={{ color: pnl >= 0 ? 'var(--up-light)' : 'var(--down-light)' }}>{signedMoney(pnl)}</span></div>
     </div>
   );
 }
@@ -39,24 +42,24 @@ function Plot({ history }) {
     <div className="plot">
       <div className="plot__legend">
         <span><i style={{ '--c': 'var(--ink)' }} />Portfolio value</span>
-        <span><i className="dash" style={{ '--c': 'var(--orange)' }} />Money put in</span>
+        <span><i className="dash" style={{ '--c': 'var(--accent)' }} />Money put in</span>
       </div>
       <ResponsiveContainer width="100%" height={300}>
         <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id="sim-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0f1115" stopOpacity={0.12} />
-              <stop offset="100%" stopColor="#0f1115" stopOpacity={0} />
+              <stop offset="0%" stopColor={INK} stopOpacity={0.12} />
+              <stop offset="100%" stopColor={INK} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'rgba(15,17,21,0.55)' }} axisLine={{ stroke: 'rgba(15,17,21,0.12)' }} tickLine={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: AXIS }} axisLine={{ stroke: 'rgba(16,36,27,0.14)' }} tickLine={false} />
           <YAxis
-            tick={{ fontSize: 11, fill: 'rgba(15,17,21,0.55)' }} axisLine={false} tickLine={false} width={56}
+            tick={{ fontSize: 11, fill: AXIS }} axisLine={false} tickLine={false} width={56}
             tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`}
           />
-          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(15,17,21,0.25)', strokeWidth: 1 }} />
-          <Line type="stepAfter" dataKey="totalInvested" stroke="#e8743b" strokeWidth={1.5} strokeDasharray="4 3" dot={false} activeDot={false} />
-          <Area type="monotone" dataKey="portfolioValue" stroke="#0f1115" strokeWidth={2} fill="url(#sim-fill)" dot={false} activeDot={{ r: 4, fill: '#e8743b', stroke: '#0f1115', strokeWidth: 1.5 }} />
+          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(16,36,27,0.25)', strokeWidth: 1 }} />
+          <Line type="stepAfter" dataKey="totalInvested" stroke={BRASS} strokeWidth={1.5} strokeDasharray="4 3" dot={false} activeDot={false} />
+          <Area type="monotone" dataKey="portfolioValue" stroke={INK} strokeWidth={2} fill="url(#sim-fill)" dot={false} activeDot={{ r: 4, fill: BRASS, stroke: INK, strokeWidth: 1.5 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -77,7 +80,7 @@ function Allocation({ holdings }) {
   const top = byTicker.slice(0, 9);
   const other = byTicker.slice(9);
   const rows = other.length
-    ? [...top, { ticker: `${other.length} others`, value: other.reduce((a, b) => a + b.value, 0), share: other.reduce((a, b) => a + b.share, 0), c: '#c4c8ce', other: true }]
+    ? [...top, { ticker: `${other.length} others`, value: other.reduce((a, b) => a + b.value, 0), share: other.reduce((a, b) => a + b.share, 0), c: '#cfc8b8', other: true }]
     : top;
 
   return (

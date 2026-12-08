@@ -82,7 +82,7 @@ export const SIGNAL_LABELS = {
 export function SignalTag({ type }) {
   if (!type) return null;
   const label = SIGNAL_LABELS[type?.toLowerCase()] ?? type;
-  return <span className={`tag${type === 'both' ? ' tag--orange' : ''}`}>{label}</span>;
+  return <span className={`tag${type === 'both' ? ' tag--accent' : ''}`}>{label}</span>;
 }
 
 export function VolumeTag({ value }) {

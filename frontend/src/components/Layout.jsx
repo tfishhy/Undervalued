@@ -35,7 +35,7 @@ function TopBar() {
   );
 }
 
-/** The orange band: everything the last scan touched, moving left. */
+/** The brass band: everything the last scan touched, moving left. */
 function Tape() {
   const { data: hot } = useApi('/hot');
   const { data: signals } = useApi('/market-signals');

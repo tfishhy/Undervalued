@@ -133,7 +133,7 @@ export default function TickerPage() {
           <Sentiment value={data.sentiment} />
           <SignalTag type={signalType} />
           {num(data.relativeVolume) !== null && <span className="tag">{num(data.relativeVolume).toFixed(1)}x vol</span>}
-          {SIGNAL_WORDS[data.signal?.toLowerCase()] && <span className="tag tag--orange">{SIGNAL_WORDS[data.signal.toLowerCase()]}</span>}
+          {SIGNAL_WORDS[data.signal?.toLowerCase()] && <span className="tag tag--accent">{SIGNAL_WORDS[data.signal.toLowerCase()]}</span>}
           {pick && <span className="tag tag--solid">Claude's pick</span>}
         </div>
       </header>
@@ -162,7 +162,7 @@ export default function TickerPage() {
               </div>
             )}
             {pick && (
-              <div className="callout" style={{ borderLeftColor: 'var(--orange)' }}>
+              <div className="callout" style={{ borderLeftColor: 'var(--accent)' }}>
                 <p className="eyebrow" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                   <span>Pick · {pick.signalType}</span> <Confidence level={pick.confidence} />
                 </p>
