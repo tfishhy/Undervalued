@@ -1,5 +1,6 @@
-import { Link } from 'react-router-dom';
-import { Arrow, Change, Confidence, Meter, Sentiment, SignalTag, VolumeTag } from '@/lib/ui';
+import { useRef } from 'react';
+import { useFlip } from '@/lib/motion';
+import { Arrow, Change, Confidence, Meter, Sentiment, SignalTag, VolumeTag, TickerLink, pickMeaning } from '@/lib/ui';
 import { compact, money, num, times } from '@/lib/format';
 
 const pad = (i) => String(i + 1).padStart(2, '0');
@@ -7,18 +8,21 @@ const pad = (i) => String(i + 1).padStart(2, '0');
 /** Reddit tickers: name and sentiment, Claude's summary, mentions, move. */
 export function FeedTable({ rows, showVolume = false }) {
   const max = Math.max(1, ...rows.map((t) => num(t.mentionCount) ?? 0));
+  const box = useRef(null);
+  // when the sort changes, rows glide to their new places
+  useFlip(box, rows.map((t) => t.ticker).join());
   return (
-    <div className="table t-feed" role="table">
+    <div className="table t-feed" role="table" ref={box}>
       <div className="thead" role="row">
         <span className="c-idx">#</span>
         <span>Ticker</span>
         <span className="c-text">What people are saying</span>
-        <span className="c-mentions">Mentions</span>
-        <span className="r">Day</span>
+        <span className="c-mentions">Reddit mentions</span>
+        <span className="r">Today</span>
         <span className="c-go" />
       </div>
       {rows.map((t, i) => (
-        <Link key={t.ticker} to={`/ticker/${t.ticker}`} className="trow" role="row">
+        <TickerLink key={t.ticker} ticker={t.ticker} className="trow" role="row" data-flip={t.ticker}>
           <span className="trow__idx c-idx">{pad(i)}</span>
           <span className="tk">
             <span className="tk__sym">{t.ticker}</span>
@@ -28,12 +32,12 @@ export function FeedTable({ rows, showVolume = false }) {
             {t.summary ?? 'No summary from this scan.'}
           </span>
           <span className="trow__mentions c-mentions">
-            <span>{t.mentionCount ?? 0} mentions{showVolume && num(t.relativeVolume) !== null ? ` · ${times(t.relativeVolume)} vol` : ''}</span>
+            <span>{t.mentionCount ?? 0} mentions{showVolume && num(t.relativeVolume) !== null ? ` · ${times(t.relativeVolume)} usual volume` : ''}</span>
             <Meter value={t.mentionCount} max={max} />
           </span>
           <span className="r"><Change value={t.change24h} /></span>
           <Arrow />
-        </Link>
+        </TickerLink>
       ))}
     </div>
   );
@@ -44,18 +48,18 @@ export function ShortTable({ rows }) {
   return (
     <div className="table t-short" role="table">
       {rows.map((t, i) => (
-        <Link key={t.ticker} to={`/ticker/${t.ticker}`} className="trow" role="row">
+        <TickerLink key={t.ticker} ticker={t.ticker} className="trow" role="row">
           <span className="trow__idx c-idx">{pad(i)}</span>
           <span className="tk" style={{ gridAutoFlow: 'column', alignItems: 'center', gap: 14, justifyContent: 'start' }}>
             <span className="tk__sym">{t.ticker}</span>
             <Sentiment value={t.sentiment} />
           </span>
           <span className="r" style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {num(t.relativeVolume) !== null ? `${times(t.relativeVolume)} vol` : `${t.mentionCount ?? 0} ment.`}
+            {num(t.relativeVolume) !== null ? `${times(t.relativeVolume)} volume` : `${t.mentionCount ?? 0} mentions`}
           </span>
           <span className="r"><Change value={t.change24h} /></span>
           <Arrow />
-        </Link>
+        </TickerLink>
       ))}
     </div>
   );
@@ -69,15 +73,15 @@ export function MarketTable({ rows }) {
       <div className="thead" role="row">
         <span className="c-idx">#</span>
         <span>Ticker</span>
-        <span className="c-signal">Signal</span>
+        <span className="c-signal">Why it's here</span>
         <span className="r c-price">Price</span>
-        <span>Rel. volume</span>
-        <span className="r c-cap">Mkt cap</span>
-        <span className="r">Day</span>
+        <span>Volume vs usual</span>
+        <span className="r c-cap">Company value</span>
+        <span className="r">Today</span>
         <span className="c-go" />
       </div>
       {rows.map((s, i) => (
-        <Link key={s.ticker} to={`/ticker/${s.ticker}`} className="trow" role="row">
+        <TickerLink key={s.ticker} ticker={s.ticker} className="trow" role="row">
           <span className="trow__idx c-idx">{pad(i)}</span>
           <span className="tk"><span className="tk__sym">{s.ticker}</span></span>
           <span className="c-signal"><SignalTag type={s.signalType} /></span>
@@ -89,7 +93,7 @@ export function MarketTable({ rows }) {
           <span className="r num c-cap" style={{ color: 'var(--ink-2)' }}>{compact(s.marketCap, '$')}</span>
           <span className="r"><Change value={s.change24h} /></span>
           <Arrow />
-        </Link>
+        </TickerLink>
       ))}
     </div>
   );
@@ -100,11 +104,12 @@ export function PickCards({ picks, columns }) {
   return (
     <div className="cards" style={columns ? { '--cn': columns } : undefined}>
       {picks.map((p, i) => (
-        <Link key={p.ticker} to={`/ticker/${p.ticker}`} className="card">
+        <TickerLink key={p.ticker} ticker={p.ticker} className="card">
           <div className="card__top">
             <span className="card__no">№ {pad(i)}</span>
             <span className="eyebrow">{p.signalType}</span>
           </div>
+          {pickMeaning(p.signalType) && <p className="card__meaning">{pickMeaning(p.signalType)}</p>}
           <div className="card__sym">
             <span className="tk__sym">{p.ticker}</span>
             <Change value={p.change24h} />
@@ -115,7 +120,7 @@ export function PickCards({ picks, columns }) {
             {num(p.relativeVolume) !== null && <VolumeTag value={p.relativeVolume} />}
             {num(p.mentionCount) > 0 && <span>{p.mentionCount} mentions</span>}
           </div>
-        </Link>
+        </TickerLink>
       ))}
     </div>
   );

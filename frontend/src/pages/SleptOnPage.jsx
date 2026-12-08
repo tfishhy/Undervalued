@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApi } from '@/hooks/useApi';
-import { Empty, PageHead, SkeletonRows } from '@/lib/ui';
+import { Empty, Key, PageHead, SkeletonRows } from '@/lib/ui';
 import { FeedTable } from '@/components/Tables';
 import { SortWords, sortTickers } from '@/components/SortWords';
 
@@ -19,17 +19,17 @@ export default function SleptOnPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="Low chatter, real action"
-        light="slept"
-        heavy="on"
-        lede="stocks making real moves that reddit has barely noticed. if the crowd shows up later, this is where it started."
+        eyebrow="Moving, but quiet on reddit"
+        light="under the"
+        heavy="radar"
+        lede="stocks with a real price move today that almost nobody on reddit is talking about yet. if the crowd shows up later, this is where it started."
         aside={data?.length > 1 && <SortWords options={options} value={sort} onChange={setSort} />}
       />
 
       <div className="section" style={{ marginTop: 48 }}>
         {loading ? <SkeletonRows rows={8} /> : data?.length
-          ? <FeedTable rows={sortTickers(data, sort)} showVolume />
-          : <Empty title="Nothing slept-on yet">No tickers from the latest scan. Check back after 8:30 am or 5:00 pm et.</Empty>}
+          ? <><FeedTable rows={sortTickers(data, sort)} showVolume /><Key volume /></>
+          : <Empty title="Nothing overlooked yet">No stocks from the latest scan. Check back after 8:30 am or 5:00 pm et.</Empty>}
       </div>
     </div>
   );

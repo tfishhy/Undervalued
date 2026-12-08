@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
-import { Change, Confidence, Corners, Empty, PageLoading, SectionHead, Sentiment, SignalTag } from '@/lib/ui';
+import { Change, Confidence, CountUp, Corners, Empty, SectionHead, Sentiment, SignalTag, SkeletonRows } from '@/lib/ui';
 import { compact, money, num, pct, times } from '@/lib/format';
 
 const TIMEFRAMES = [
@@ -96,7 +96,23 @@ export default function TickerPage() {
   const { data: live, loading: liveL } = useApi(`/price/${symbol}`);
   const { data: spy } = useApi('/price/SPY');
 
-  if (loading) return <PageLoading />;
+  // the headline is drawn at once from the address, so a clicked symbol has somewhere to land
+  if (loading) {
+    return (
+      <div className="page">
+        <Back />
+        <header className="page-head">
+          <p className="eyebrow">Loading</p>
+          <div className="quote">
+            <h1 className="display" style={{ textTransform: 'none' }}>
+              <b className="sym-hero" style={{ viewTransitionName: 'ticker-sym' }}>{symbol}</b>
+            </h1>
+          </div>
+        </header>
+        <div className="section" style={{ marginTop: 48 }}><SkeletonRows rows={5} /></div>
+      </div>
+    );
+  }
 
   if (error || !data) {
     return (
@@ -125,7 +141,7 @@ export default function TickerPage() {
         <p className="eyebrow">{name ?? (yahooOnly ? 'Market signal' : 'Reddit ticker')}{BUCKETS[data.bucket] ? ` · ${BUCKETS[data.bucket]}` : ''}</p>
         <div className="quote">
           <h1 className="display" style={{ textTransform: 'none' }}>
-            <b>{symbol}</b>{price !== null && <> {money(price)}</>}
+            <b className="sym-hero" style={{ viewTransitionName: 'ticker-sym' }}>{symbol}</b>{price !== null && <> <CountUp value={price} format={money} duration={900} /></>}
           </h1>
           <Change value={change} />
         </div>
@@ -142,11 +158,11 @@ export default function TickerPage() {
         <Chart symbol={symbol} />
         <Facts rows={[
           { label: 'Price', value: liveL ? '…' : money(price) },
-          { label: 'Day', value: <Change value={change} />, note: vsMarket !== null ? `${pct(vsMarket)} vs S&P 500` : null },
+          { label: 'Today', value: <Change value={change} />, note: vsMarket !== null ? `${pct(vsMarket)} vs S&P 500` : null },
           !yahooOnly && { label: 'Reddit mentions', value: data.mentionCount ?? 0 },
-          { label: 'Relative volume', value: num(data.relativeVolume) !== null ? times(data.relativeVolume) : null },
+          { label: 'Volume vs usual', value: num(data.relativeVolume) !== null ? times(data.relativeVolume) : null },
           { label: 'Volume', value: liveL ? '…' : compact(live?.volume) },
-          { label: 'Market cap', value: liveL ? '…' : compact(live?.marketCap ?? data.marketCap, '$') },
+          { label: 'Company value', value: liveL ? '…' : compact(live?.marketCap ?? data.marketCap, '$') },
         ]} />
       </div>
 

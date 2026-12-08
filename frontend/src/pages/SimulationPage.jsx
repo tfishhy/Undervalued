@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { API_BASE, useApi } from '@/hooks/useApi';
-import { Empty, PageHead, PageLoading, SectionHead } from '@/lib/ui';
+import { CountUp, Empty, PageHead, PageLoading, SectionHead, TickerLink } from '@/lib/ui';
 import { SortWords } from '@/components/SortWords';
 import { money, num, pct, shortDate, signedMoney } from '@/lib/format';
 
-// colours for the allocation squares: forest, brass, then quieter tones from the same family
-const PALETTE = ['#10241b', '#c8962e', '#3f6b55', '#8a6418', '#7fa38c', '#5a4a2a', '#b9a36a', '#2e4a3c', '#a8b5a0', '#d9c48f'];
-const INK = '#10241b';
-const BRASS = '#c8962e';
-const AXIS = 'rgba(16,36,27,0.56)';
+// colours for the allocation squares: ink, then the blue family, then greys
+const PALETTE = ['#0f1115', '#3d5f8f', '#6f8fbd', '#a9bdd8', '#24364f', '#5b6472', '#8ea6c9', '#c9d4e3', '#9aa2ad', '#d5dbe3'];
+const INK = '#0f1115';
+const BLUE = '#6f8fbd';
+const AXIS = 'rgba(15,17,21,0.56)';
 
-function Stat({ label, value, tone }) {
+function Stat({ label, value, format, tone }) {
   return (
     <div className="stat">
       <span className="eyebrow eyebrow--muted">{label}</span>
-      <span className="stat__value" style={tone ? { color: `var(--${tone})` } : undefined}>{value}</span>
+      <span className="stat__value" style={tone ? { color: `var(--${tone})` } : undefined}><CountUp value={value} format={format} /></span>
     </div>
   );
 }
@@ -52,14 +51,14 @@ function Plot({ history }) {
               <stop offset="100%" stopColor={INK} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: AXIS }} axisLine={{ stroke: 'rgba(16,36,27,0.14)' }} tickLine={false} />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: AXIS }} axisLine={{ stroke: 'rgba(15,17,21,0.14)' }} tickLine={false} />
           <YAxis
             tick={{ fontSize: 11, fill: AXIS }} axisLine={false} tickLine={false} width={56}
             tickFormatter={(v) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v.toFixed(0)}`}
           />
-          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(16,36,27,0.25)', strokeWidth: 1 }} />
-          <Line type="stepAfter" dataKey="totalInvested" stroke={BRASS} strokeWidth={1.5} strokeDasharray="4 3" dot={false} activeDot={false} />
-          <Area type="monotone" dataKey="portfolioValue" stroke={INK} strokeWidth={2} fill="url(#sim-fill)" dot={false} activeDot={{ r: 4, fill: BRASS, stroke: INK, strokeWidth: 1.5 }} />
+          <Tooltip content={<Tip />} cursor={{ stroke: 'rgba(15,17,21,0.25)', strokeWidth: 1 }} />
+          <Line animationDuration={1400} animationEasing="ease-out" type="stepAfter" dataKey="totalInvested" stroke={BLUE} strokeWidth={1.5} strokeDasharray="4 3" dot={false} activeDot={false} />
+          <Area animationDuration={1400} animationEasing="ease-out" type="monotone" dataKey="portfolioValue" stroke={INK} strokeWidth={2} fill="url(#sim-fill)" dot={false} activeDot={{ r: 4, fill: BLUE, stroke: INK, strokeWidth: 1.5 }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -80,18 +79,18 @@ function Allocation({ holdings }) {
   const top = byTicker.slice(0, 9);
   const other = byTicker.slice(9);
   const rows = other.length
-    ? [...top, { ticker: `${other.length} others`, value: other.reduce((a, b) => a + b.value, 0), share: other.reduce((a, b) => a + b.share, 0), c: '#cfc8b8', other: true }]
+    ? [...top, { ticker: `${other.length} others`, value: other.reduce((a, b) => a + b.value, 0), share: other.reduce((a, b) => a + b.share, 0), c: '#d5dbe3', other: true }]
     : top;
 
   return (
     <div>
-      <div className="alloc__bar" aria-hidden>
-        {rows.map((r) => <i key={r.ticker} style={{ '--c': r.c, flex: r.share }} title={r.ticker} />)}
+      <div className="alloc alloc__bar" aria-hidden>
+        {rows.map((r, i) => <i key={r.ticker} style={{ '--c': r.c, '--i': i, flex: r.share }} title={r.ticker} />)}
       </div>
       <ul className="alloc__list">
         {rows.map((r) => (
           <li key={r.ticker} style={{ '--c': r.c }}>
-            {r.other ? <b style={{ fontWeight: 500, color: 'var(--muted)' }}>{r.ticker}</b> : <Link to={`/ticker/${r.ticker}`}><b>{r.ticker}</b></Link>}
+            {r.other ? <b style={{ fontWeight: 500, color: 'var(--muted)' }}>{r.ticker}</b> : <TickerLink ticker={r.ticker}><b>{r.ticker}</b></TickerLink>}
             <span>{money(r.value)}</span>
             <span>{Math.round(r.share * 100)}%</span>
           </li>
@@ -112,7 +111,7 @@ function Holdings({ rows }) {
         {rows.map((h, i) => {
           const p = num(h.pnl) ?? 0;
           return (
-            <Link key={`${h.ticker}-${i}`} to={`/ticker/${h.ticker}`} className="trow" role="row">
+            <TickerLink key={`${h.ticker}-${i}`} ticker={h.ticker} className="trow" role="row">
               <b>{h.ticker}</b>
               <span className="r">{money(h.priceAtBuy)}</span>
               <span className="r">{num(h.shares)?.toFixed(4) ?? '—'}</span>
@@ -120,13 +119,23 @@ function Holdings({ rows }) {
               <span className="r">{money(h.currentPrice)}</span>
               <span className="r" style={{ color: 'var(--ink)', fontWeight: 600 }}>{money(h.currentValue)}</span>
               <span className={`r chg chg--${Math.abs(p) < 0.005 ? 'flat' : p > 0 ? 'up' : 'down'}`}>{signedMoney(p)}</span>
-            </Link>
+            </TickerLink>
           );
         })}
       </div>
     </div>
   );
 }
+
+// what each pretend portfolio buys, in plain words
+const STRATEGIES = [
+  [/blend/i, 'a mix of all of the strategies'],
+  [/gem|dd|dive/i, 'buys stocks from well-researched posts first'],
+  [/slept|overlook/i, 'buys stocks moving without reddit buzz'],
+  [/ai|claude|pick/i, "buys claude's picks"],
+  [/hot|reddit|trend/i, 'buys the most-talked-about stocks'],
+];
+const strategyMeaning = (name = '') => STRATEGIES.find(([re]) => re.test(name))?.[1] ?? null;
 
 export default function SimulationPage() {
   const [simIdx, setSimIdx] = useState(0);
@@ -179,10 +188,10 @@ export default function SimulationPage() {
   return (
     <div className="page">
       <PageHead
-        eyebrow="Paper portfolios · $1,000 a month"
+        eyebrow="Pretend money · $1,000 a month"
         light="what if you"
         heavy="bought it"
-        lede="each strategy buys its picks every morning near the open and never sells. no fees, no timing, just the signal."
+        lede="pretend portfolios that buy each day's picks with $1,000 a month and never sell, so you can see whether the signals actually pay off."
         aside={sim?.holdings?.length > 0 && syncButton}
       />
       {syncMsg && <div className="note" style={{ marginTop: 24 }}>{syncMsg}</div>}
@@ -190,6 +199,7 @@ export default function SimulationPage() {
       {sims?.length > 1 && (
         <div style={{ marginTop: 32 }}>
           <SortWords label="Strategy" options={sims.map((s, i) => ({ value: i, label: s.name }))} value={simIdx} onChange={setSimIdx} />
+          {strategyMeaning(sims[simIdx]?.name) && <p className="key" style={{ marginTop: 10 }}>{sims[simIdx].name}: {strategyMeaning(sims[simIdx].name)}</p>}
         </div>
       )}
 
@@ -201,11 +211,11 @@ export default function SimulationPage() {
         </div>
       ) : (
         <>
-          <div className="stats rise" style={{ '--n': 4, marginTop: 32, borderTop: 'var(--rule)' }}>
-            <Stat label="Put in" value={money(sim.totalInvested)} />
-            <Stat label="Worth now" value={money(sim.currentValue)} />
-            <Stat label="P&L" value={signedMoney(pnl)} tone={tone} />
-            <Stat label="Return" value={pct(sim.pnlPercent)} tone={tone} />
+          <div className="stats" style={{ '--n': 4, marginTop: 32, borderTop: 'var(--rule)' }}>
+            <Stat label="Put in" value={sim.totalInvested} format={money} />
+            <Stat label="Worth now" value={sim.currentValue} format={money} />
+            <Stat label="Profit / loss" value={pnl} format={signedMoney} tone={tone} />
+            <Stat label="Return" value={sim.pnlPercent} format={(v) => pct(v)} tone={tone} />
           </div>
 
           <div className="section split split--wide">

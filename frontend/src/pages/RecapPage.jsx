@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
-import { Headline, PageHead, PageLoading } from '@/lib/ui';
+import { Headline, PageHead, PageLoading, TickerLink } from '@/lib/ui';
 import { todayLong } from '@/lib/format';
 
 const SECTIONS = [
@@ -27,7 +26,7 @@ function parseRecap(text) {
 /** Known tickers become links; percentages are set in bold. */
 function RichText({ text, tickers }) {
   return text.split(/(\b[A-Z]{1,5}\b|[+-]?\d+(?:\.\d+)?%)/g).map((part, i) => {
-    if (tickers.has(part)) return <Link key={i} to={`/ticker/${part}`} className="inline-tk">{part}</Link>;
+    if (tickers.has(part)) return <TickerLink key={i} ticker={part} className="inline-tk">{part}</TickerLink>;
     if (/^[+-]?\d+(?:\.\d+)?%$/.test(part)) return <strong key={i}>{part}</strong>;
     return part;
   });
@@ -71,7 +70,7 @@ export default function RecapPage() {
         <div style={{ marginTop: 40 }}>
           <p className="eyebrow eyebrow--ink" style={{ marginBottom: 14 }}>Tomorrow's watchlist</p>
           <div className="blocks">
-            {watchlist.map((t) => <Link key={t} to={`/ticker/${t}`} className="block"><b>{t}</b></Link>)}
+            {watchlist.map((t) => <TickerLink key={t} ticker={t} className="block"><b>{t}</b></TickerLink>)}
           </div>
         </div>
       )}

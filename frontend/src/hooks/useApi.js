@@ -38,3 +38,15 @@ export function useApi(endpoint) {
 }
 
 export function clearApiCache() { cache.clear(); }
+
+/** Start loading an endpoint before it's needed (on hover), so the page it belongs to opens filled. */
+const pending = new Set();
+export function prefetch(endpoint) {
+  if (cache.has(endpoint) || pending.has(endpoint)) return;
+  pending.add(endpoint);
+  fetch(`${API_BASE}${endpoint}`)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((json) => { if (json) cache.set(endpoint, json); })
+    .catch(() => {})
+    .finally(() => pending.delete(endpoint));
+}

@@ -1,28 +1,55 @@
-import { useEffect } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
 import { nextRun, pct, num } from '@/lib/format';
+import { startReveal } from '@/lib/motion';
+import { TickerLink } from '@/lib/ui';
 
 const LINKS = [
   { to: '/', label: 'Today', end: true },
-  { to: '/hot', label: 'Hot' },
-  { to: '/slept-on', label: 'Slept-on' },
-  { to: '/gems', label: 'Gems' },
+  { to: '/hot', label: 'Trending' },
+  { to: '/slept-on', label: 'Overlooked' },
+  { to: '/gems', label: 'Deep dives' },
   { to: '/recap', label: 'Recap' },
-  { to: '/sim', label: 'Sim' },
+  { to: '/sim', label: 'Simulator' },
 ];
+
+/** A blue bar under the current page's link that slides to the next one. */
+function useNavIndicator(navRef, pathname) {
+  const [bar, setBar] = useState(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const active = navRef.current?.querySelector('a.active');
+      setBar(active ? { x: active.offsetLeft, w: active.offsetWidth } : null);
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [navRef, pathname]);
+  return bar;
+}
 
 function TopBar() {
   const next = nextRun();
+  const navRef = useRef(null);
+  const { pathname } = useLocation();
+  const bar = useNavIndicator(navRef, pathname);
+
   return (
     <header className="topbar">
-      <Link to="/" className="wordmark" aria-label="Undervalued, home">under<b>valued</b></Link>
-      <nav className="nav" aria-label="Main">
+      <Link to="/" viewTransition className="wordmark" aria-label="Undervalued, home">under<b>valued</b></Link>
+      <nav className="nav" aria-label="Main" ref={navRef}>
         {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+          <NavLink key={l.to} to={l.to} end={l.end} viewTransition className={({ isActive }) => (isActive ? 'active' : undefined)}>
             {l.label}
           </NavLink>
         ))}
+        <span
+          className="nav__bar"
+          aria-hidden
+          style={bar ? { transform: `translateX(${bar.x}px)`, width: bar.w, opacity: 1 } : { opacity: 0 }}
+        />
       </nav>
       {next && (
         <span className="runchip" title={`Next ${next.label} scan ${next.dayLabel} at ${next.when}`}>
@@ -35,7 +62,7 @@ function TopBar() {
   );
 }
 
-/** The brass band: everything the last scan touched, moving left. */
+/** The blue band: everything the last scan touched, moving left. */
 function Tape() {
   const { data: hot } = useApi('/hot');
   const { data: signals } = useApi('/market-signals');
@@ -52,9 +79,9 @@ function Tape() {
     <div className="tape" role="marquee" aria-label="Tickers from the latest scan">
       <div className="tape__track">
         {loop.map((t, i) => (
-          <Link key={`${t.ticker}-${i}`} to={`/ticker/${t.ticker}`} className="tape__item" tabIndex={i < items.length ? 0 : -1} aria-hidden={i >= items.length}>
+          <TickerLink key={`${t.ticker}-${i}`} ticker={t.ticker} className="tape__item" tabIndex={i < items.length ? 0 : -1} aria-hidden={i >= items.length}>
             <b>{t.ticker}</b> <span>{pct(t.change24h)}</span>
-          </Link>
+          </TickerLink>
         ))}
       </div>
     </div>
@@ -75,17 +102,21 @@ function Footer() {
 
 export default function Layout() {
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  const mainRef = useRef(null);
+
+  // each page's content rises in as it scrolls into view
+  useEffect(() => startReveal(mainRef.current), [pathname]);
 
   return (
     <>
       <a href="#main" className="sr-only">Skip to content</a>
       <TopBar />
       <Tape />
-      <main id="main" key={pathname}>
+      <main id="main" key={pathname} ref={mainRef}>
         <Outlet />
       </main>
       <Footer />
+      <ScrollRestoration />
     </>
   );
 }
