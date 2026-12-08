@@ -1,26 +1,8 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { IconChevronDown } from '@tabler/icons-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
-import LoadingSpinner from '@/components/LoadingSpinner';
-import EmptyState from '@/components/EmptyState';
-import { SentimentBadge, MONO_FONT } from '@/lib/ui';
-
-// Rough daily market average used when live SPY data is unavailable.
-const EST_MARKET_AVG = 0.03;
-
-const SENTIMENT_STYLES = {
-  bullish: { bg: '#dcfce7', color: '#166534', label: 'Bullish' },
-  bearish: { bg: '#fee2e2', color: '#991b1b', label: 'Bearish' },
-  neutral: { bg: '#fef3c7', color: '#92400e', label: 'Neutral' },
-  mixed:   { bg: '#dbeafe', color: '#1e3a8a', label: 'Mixed'   },
-};
-
-const SIGNAL_CONFIG = {
-  confirmed: { icon: '✓', label: 'confirmed', color: '#22c55e' },
-  emerging:  { icon: '↑', label: 'emerging',  color: '#2563eb' },
-  faded:     { icon: '↓', label: 'faded',      color: '#9ca3af' },
-};
+import { Change, Confidence, CountUp, Corners, Empty, SectionHead, Sentiment, SignalTag, SkeletonRows } from '@/lib/ui';
+import { compact, money, num, pct, times } from '@/lib/format';
 
 const TIMEFRAMES = [
   { label: '1D', interval: '5' },
@@ -30,591 +12,212 @@ const TIMEFRAMES = [
   { label: '1Y', interval: 'M' },
 ];
 
-const TABS = ['AI Analysis', 'Reddit Posts'];
+const SIGNAL_WORDS = { confirmed: 'Confirmed', emerging: 'Emerging', faded: 'Faded' };
+const BUCKETS = { hot: 'Hot', slept_on: 'Slept-on', hidden_gem: 'Hidden gem', up_and_coming: 'Up & coming' };
 
-function fmt(val) {
-  if (val === null || val === undefined) return null;
-  const n = Number(val);
-  return isNaN(n) ? null : n;
-}
-
-function formatLargeNum(val) {
-  const n = fmt(val);
-  if (n === null) return null;
-  if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
-  if (n >= 1e9)  return `$${(n / 1e9).toFixed(1)}B`;
-  if (n >= 1e6)  return `$${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3)  return `$${(n / 1e3).toFixed(1)}K`;
-  return `$${n.toFixed(0)}`;
-}
-
-function formatVolume(val) {
-  const n = fmt(val);
-  if (n === null) return null;
-  if (n >= 1e9)  return `${(n / 1e9).toFixed(1)}B`;
-  if (n >= 1e6)  return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e3)  return `${(n / 1e3).toFixed(1)}K`;
-  return `${n.toFixed(0)}`;
-}
-
-function StatCard({ label, value, valueColor, subText }) {
+function Back() {
+  const navigate = useNavigate();
   return (
-    <div
-      style={{
-        background:   '#ffffff',
-        border:       '1px solid rgba(0,0,0,0.07)',
-        borderRadius: '12px',
-        padding:      '16px',
-        display:      'flex',
-        flexDirection:'column',
-        gap:          '6px',
-      }}
-    >
-      <span style={{ fontSize: '11px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase', color: '#6e6e73' }}>
-        {label}
-      </span>
-      <span style={{ fontSize: '20px', fontWeight: 600, lineHeight: 1.1, color: valueColor ?? '#1d1d1f', fontVariantNumeric: 'tabular-nums', fontFamily: MONO_FONT }}>
-        {value ?? '—'}
-      </span>
-      {subText && (
-        <span style={{ fontSize: '10px', color: '#9ca3af', fontVariantNumeric: 'tabular-nums' }}>
-          {subText}
-        </span>
-      )}
-    </div>
+    <button type="button" className="link back" style={{ background: 'none', border: 0, cursor: 'pointer' }}
+      onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}>
+      <span aria-hidden>←</span> Back
+    </button>
   );
 }
 
-// 2×2 pill used in the About section (item 12).
-function InfoPill({ label, children }) {
-  return (
-    <div style={{
-      background: '#fafafa', border: '1px solid rgba(0,0,0,0.07)',
-      borderRadius: '12px', padding: '12px 16px',
-      display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0,
-    }}>
-      <span style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-        {label}
-      </span>
-      <span style={{ fontSize: '14px', fontWeight: 500, color: '#1d1d1f', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {children}
-      </span>
-    </div>
-  );
-}
+function Chart({ symbol }) {
+  const [tf, setTf] = useState(2);
+  const interval = TIMEFRAMES[tf].interval;
+  const src = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${interval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
 
-function PostRow({ post }) {
-  const preview = post.body?.trim().slice(0, 180);
   return (
-    <a
-      href={post.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      style={{ display: 'flex', flexDirection: 'column', gap: '6px', padding: '14px 16px', borderRadius: '10px', textDecoration: 'none', transition: 'background 0.12s' }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.03)'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-        {post.subreddit && (
-          <span style={{ background: 'rgba(0,0,0,0.05)', color: '#6e6e73', borderRadius: '999px', padding: '2px 8px', fontSize: '11px', fontWeight: 500, flexShrink: 0 }}>
-            r/{post.subreddit}
-          </span>
-        )}
-        <div style={{ display: 'flex', gap: '10px', fontSize: '11px', color: '#6e6e73', marginLeft: 'auto' }}>
-          {post.upvotes != null     && <span>{post.upvotes.toLocaleString()} up</span>}
-          {post.numComments != null && <span>{post.numComments.toLocaleString()} comments</span>}
+    <div className="chart">
+      <Corners ink />
+      <div className="chart__bar">
+        <span className="mono" style={{ fontSize: 12, color: 'var(--muted)', letterSpacing: '0.06em' }}>{symbol} · {TIMEFRAMES[tf].label}</span>
+        <div className="words" role="group" aria-label="Timeframe">
+          {TIMEFRAMES.map((t, i) => (
+            <button key={t.label} type="button" className="word" aria-pressed={i === tf} onClick={() => setTf(i)}>{t.label}</button>
+          ))}
         </div>
       </div>
-      <p style={{ fontSize: '14px', fontWeight: 500, lineHeight: 1.4, color: '#1d1d1f', margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-        {post.title}
-      </p>
-      {preview && (
-        <p style={{ fontSize: '12px', lineHeight: 1.55, color: '#6e6e73', margin: 0, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-          {preview}{(post.body?.length ?? 0) > 180 ? '…' : ''}
-        </p>
-      )}
-    </a>
+      <div className="chart__frame">
+        <iframe key={interval} src={src} title={`${symbol} price chart`} loading="lazy" />
+      </div>
+    </div>
+  );
+}
+
+function Facts({ rows }) {
+  return (
+    <dl className="facts">
+      {rows.filter((r) => r && r.value != null && r.value !== '—').map((r) => (
+        <div key={r.label}>
+          <dt>{r.label}</dt>
+          <dd>{r.value}{r.note && <small>{r.note}</small>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function About({ name, description, sector, industry, employees, website }) {
+  const [open, setOpen] = useState(false);
+  if (!description && !sector) return null;
+  return (
+    <section className="section">
+      <SectionHead eyebrow="The company" light="about" heavy={name} />
+      <div className="detail" style={{ marginTop: 0 }}>
+        <div>
+          {description && (
+            <>
+              <p className={`about__text${open ? '' : ' is-clamped'}`}>{description}</p>
+              <button type="button" className="more" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+                {open ? 'read less' : 'read more'} <span className={`plus${open ? ' is-open' : ''}`} aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+        <Facts rows={[
+          { label: 'Sector', value: sector },
+          { label: 'Industry', value: industry },
+          { label: 'Employees', value: employees ? Number(employees).toLocaleString() : null },
+          website && { label: 'Website', value: <a className="textlink" href={website} target="_blank" rel="noopener noreferrer">{website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a> },
+        ]} />
+      </div>
+    </section>
   );
 }
 
 export default function TickerPage() {
-  const { symbol }  = useParams();
-  const navigate    = useNavigate();
-  const [tfIndex, setTfIndex] = useState(2);
-  const [activeTab, setActiveTab] = useState(0);
-  const [aboutExpanded, setAboutExpanded] = useState(false);
+  const { symbol: raw } = useParams();
+  const symbol = raw.toUpperCase();
+  const { data, loading, error } = useApi(`/ticker/${symbol}`);
+  const { data: live, loading: liveL } = useApi(`/price/${symbol}`);
+  const { data: spy } = useApi('/price/SPY');
 
-  const { data, loading, error }                   = useApi(`/ticker/${symbol}`);
-  const { data: priceData, loading: priceLoading } = useApi(`/price/${symbol}`);
-  const { data: spyData }                          = useApi('/price/SPY');
-
-  if (loading) return <LoadingSpinner />;
+  // the headline is drawn at once from the address, so a clicked symbol has somewhere to land
+  if (loading) {
+    return (
+      <div className="page">
+        <Back />
+        <header className="page-head">
+          <p className="eyebrow">Loading</p>
+          <div className="quote">
+            <h1 className="display" style={{ textTransform: 'none' }}>
+              <b className="sym-hero" style={{ viewTransitionName: 'ticker-sym' }}>{symbol}</b>
+            </h1>
+          </div>
+        </header>
+        <div className="section" style={{ marginTop: 48 }}><SkeletonRows rows={5} /></div>
+      </div>
+    );
+  }
 
   if (error || !data) {
     return (
-      <div>
-        <BackBtn navigate={navigate} />
-        <EmptyState
-          title={`No data for ${symbol}`}
-          message="This ticker hasn't appeared in a recent run, or the backend is offline."
-        />
+      <div className="page">
+        <Back />
+        <Empty title={`No data for ${symbol}`}>This ticker hasn't shown up in a recent scan, or the backend is offline.</Empty>
       </div>
     );
   }
 
-  const livePrice       = fmt(priceData?.price);
-  const liveChange      = fmt(priceData?.change24h);
-  const liveVolume      = priceData?.volume;
-  const liveMarketCap   = priceData?.marketCap;
-  const longName        = priceData?.longName ?? null;
-  const description     = priceData?.description ?? null;
-  const sector          = priceData?.sector ?? null;
-  const industry        = priceData?.industry ?? null;
-  const website         = priceData?.website ?? null;
-  const employees       = priceData?.employees ?? null;
-
-  const changeNum  = liveChange ?? fmt(data.change24h);
-  const isPositive = changeNum !== null && changeNum >= 0;
-  const changeStr  = changeNum !== null
-    ? `${isPositive ? '+' : ''}${changeNum.toFixed(2)}%`
-    : null;
-  const priceStr = livePrice != null ? `$${livePrice.toFixed(2)}` : null;
-
-  // Contextual benchmark: this stock's move relative to the broad market (SPY).
-  const spyChange  = fmt(spyData?.change24h);
-  const estimated  = spyChange === null;
-  const marketRef  = spyChange ?? EST_MARKET_AVG;
-  const vsMarket   = changeNum !== null
-    ? `${estimated ? 'vs est. market' : 'vs market'} ${(changeNum - marketRef) >= 0 ? '+' : ''}${(changeNum - marketRef).toFixed(2)}%`
-    : null;
-
-  const currentInterval = TIMEFRAMES[tfIndex].interval;
-  const chartSrc = `https://s.tradingview.com/widgetembed/?symbol=${encodeURIComponent(symbol)}&interval=${currentInterval}&theme=light&style=3&locale=en&hide_top_toolbar=1&hide_legend=1&hide_side_toolbar=1&allow_symbol_change=0&save_image=0&calendar=0&news=0&studies=[]`;
-
-  // ── Yahoo-only layout ──────────────────────────────────────────────────────
-  if (data.source === 'yahoo') {
-    const rv = fmt(data.relativeVolume);
-    const pick = data.convergencePick;
-    const pickKey = pick?.signalType?.toLowerCase() ?? '';
-    const PICK_SIGNAL_STYLES = {
-      convergence:       { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
-      contrarian:        { bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
-      'hidden momentum': { bg: '#ede9fe', color: '#6d28d9', border: '#8b5cf6' },
-      'genuine dd':      { bg: '#dcfce7', color: '#166534', border: '#22c55e' },
-      'early signal':    { bg: '#e0f2fe', color: '#0c4a6e', border: '#0ea5e9' },
-    };
-    const pickStyle = PICK_SIGNAL_STYLES[pickKey] ?? { bg: 'rgba(0,0,0,0.06)', color: '#6e6e73', border: '#d1d5db' };
-
-    return (
-      <div>
-        <BackBtn navigate={navigate} />
-
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '40px', marginTop: '28px' }}>
-
-          {/* LEFT */}
-          <div style={{ width: '45%', flexShrink: 0, paddingRight: '32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-
-            {/* Header */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-              <h1 style={{ fontSize: '34px', fontWeight: 700, color: '#1d1d1f', margin: 0 }}>
-                {data.ticker ?? symbol}
-              </h1>
-              {changeNum !== null && (
-                <span style={{
-                  background: isPositive ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.12)',
-                  color: isPositive ? '#22c55e' : '#ef4444',
-                  borderRadius: '999px', padding: '4px 14px', fontSize: '14px', fontWeight: 600,
-                }}>
-                  {changeStr}
-                </span>
-              )}
-            </div>
-
-            {/* Market data stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-              <StatCard label="Price"      value={priceLoading ? '...' : priceStr} />
-              <StatCard
-                label="24h Change"
-                value={priceLoading ? '...' : changeStr}
-                valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
-                subText={priceLoading ? null : vsMarket}
-              />
-              {rv !== null && (
-                <StatCard
-                  label="Relative Volume"
-                  value={`${rv.toFixed(1)}x`}
-                  valueColor="#6d28d9"
-                />
-              )}
-              <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />
-              <StatCard label="Volume"     value={priceLoading ? '...' : formatVolume(liveVolume)} />
-              {data.signalType && (
-                <StatCard label="Signal" value={
-                  data.signalType === 'most_active' ? 'Most Active'
-                  : data.signalType === 'day_gainer' || data.signalType === 'top_gainer' ? 'Top Gainer'
-                  : data.signalType
-                } valueColor="#6d28d9" />
-              )}
-            </div>
-
-            {/* Convergence pick card */}
-            {pick && (
-              <div style={{
-                padding: '18px 20px', borderRadius: '12px',
-                background: pickStyle.bg,
-                border: `1px solid ${pickStyle.border}`,
-                display: 'flex', flexDirection: 'column', gap: '8px',
-              }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: pickStyle.color }}>
-                    Claude's Pick
-                  </span>
-                  <span style={{ fontSize: '11px', fontWeight: 500, background: 'rgba(0,0,0,0.06)', borderRadius: '999px', padding: '2px 8px', color: pickStyle.color }}>
-                    {pick.signalType}
-                  </span>
-                </div>
-                <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#1d1d1f', margin: 0 }}>
-                  {pick.reason}
-                </p>
-                <div style={{ display: 'flex', gap: '4px' }}>
-                  {[1,2,3].map(n => (
-                    <span key={n} style={{
-                      display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%',
-                      background: n <= (pick.confidence ?? 1) ? pickStyle.color : 'rgba(0,0,0,0.12)',
-                    }} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* No Reddit notice */}
-            <p style={{ fontSize: '13px', color: '#9ca3af', fontStyle: 'italic', margin: 0 }}>
-              This ticker has no Reddit coverage yet — showing market data only.
-            </p>
-
-          </div>
-
-          {/* RIGHT — chart */}
-          <div style={{ flex: 1, position: 'sticky', top: '88px', alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-              {TIMEFRAMES.map((tf, i) => {
-                const isActive = i === tfIndex;
-                return (
-                  <button key={tf.label} onClick={() => setTfIndex(i)} style={{
-                    background: isActive ? 'var(--brand)' : 'rgba(0,0,0,0.06)',
-                    color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                    border: 'none', borderRadius: '999px', padding: '5px 13px',
-                    fontSize: '12px', fontWeight: 500, cursor: 'pointer',
-                    transition: 'background 0.15s, color 0.15s',
-                  }}>
-                    {tf.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div style={{ overflow: 'hidden', borderRadius: '16px', padding: '4px', background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)' }}>
-              <iframe
-                key={currentInterval}
-                src={chartSrc}
-                width="100%"
-                height="480"
-                style={{ border: 'none', borderRadius: '13px', display: 'block' }}
-                title={`${symbol} price chart`}
-              />
-            </div>
-          </div>
-
-        </div>
-      </div>
-    );
-  }
-
-  // ── Normal (Reddit + Yahoo) layout ────────────────────────────────────────
-
-  const sentimentStyle = SENTIMENT_STYLES[data.sentiment?.toLowerCase()] ?? null;
-  const signalCfg      = SIGNAL_CONFIG[data.signal?.toLowerCase()] ?? null;
-  const bucketLabel    = data.bucket
-    ? data.bucket.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    : null;
+  const yahooOnly = data.source === 'yahoo';
+  const price = num(live?.price);
+  const change = num(live?.change24h) ?? num(data.change24h);
+  const spyChange = num(spy?.change24h);
+  const vsMarket = change !== null && spyChange !== null ? change - spyChange : null;
+  const pick = data.convergencePick;
+  const signalType = data.signalType
+    ?? (data.inYahooGainers && data.inYahooMostActive ? 'both' : data.inYahooGainers ? 'day_gainer' : data.inYahooMostActive ? 'most_active' : null);
+  const name = live?.longName;
 
   return (
-    <div>
+    <div className="page">
+      <Back />
 
-      {/* BACK */}
-      <BackBtn navigate={navigate} />
+      <header className="page-head rise">
+        <p className="eyebrow">{name ?? (yahooOnly ? 'Market signal' : 'Reddit ticker')}{BUCKETS[data.bucket] ? ` · ${BUCKETS[data.bucket]}` : ''}</p>
+        <div className="quote">
+          <h1 className="display" style={{ textTransform: 'none' }}>
+            <b className="sym-hero" style={{ viewTransitionName: 'ticker-sym' }}>{symbol}</b>{price !== null && <> <CountUp value={price} format={money} duration={900} /></>}
+          </h1>
+          <Change value={change} />
+        </div>
+        <div className="meta">
+          <Sentiment value={data.sentiment} />
+          <SignalTag type={signalType} />
+          {num(data.relativeVolume) !== null && <span className="tag">{num(data.relativeVolume).toFixed(1)}x vol</span>}
+          {SIGNAL_WORDS[data.signal?.toLowerCase()] && <span className="tag tag--accent">{SIGNAL_WORDS[data.signal.toLowerCase()]}</span>}
+          {pick && <span className="tag tag--solid">Claude's pick</span>}
+        </div>
+      </header>
 
-      {/* TWO-COLUMN */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '40px', marginTop: '28px' }}>
+      <div className="detail">
+        <Chart symbol={symbol} />
+        <Facts rows={[
+          { label: 'Price', value: liveL ? '…' : money(price) },
+          { label: 'Today', value: <Change value={change} />, note: vsMarket !== null ? `${pct(vsMarket)} vs S&P 500` : null },
+          !yahooOnly && { label: 'Reddit mentions', value: data.mentionCount ?? 0 },
+          { label: 'Volume vs usual', value: num(data.relativeVolume) !== null ? times(data.relativeVolume) : null },
+          { label: 'Volume', value: liveL ? '…' : compact(live?.volume) },
+          { label: 'Company value', value: liveL ? '…' : compact(live?.marketCap ?? data.marketCap, '$') },
+        ]} />
+      </div>
 
-        {/* ── LEFT 45% ── */}
-        <div style={{ width: '45%', flexShrink: 0, paddingRight: '32px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '28px' }}>
-
-          {/* HEADER */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
-            <h1 style={{ fontSize: '34px', fontWeight: 700, color: '#1d1d1f', margin: 0 }}>
-              {data.ticker ?? symbol}
-            </h1>
-            {sentimentStyle && (
-              <span style={{ background: sentimentStyle.bg, color: sentimentStyle.color, borderRadius: '999px', padding: '4px 14px', fontSize: '13px', fontWeight: 500 }}>
-                {sentimentStyle.label}
-              </span>
+      {(pick || data.summary) && (
+        <section className="section">
+          <SectionHead eyebrow="Analysis" light="claude's" heavy="take" />
+          <div className="split">
+            {data.summary && (
+              <div className="callout">
+                <p className="eyebrow">What Reddit is saying</p>
+                <p className="prose">{data.summary}</p>
+                {data.keyTheme && <p style={{ marginTop: 12, color: 'var(--muted)' }}>Theme: {data.keyTheme}</p>}
+              </div>
             )}
-            {signalCfg && (
-              <span style={{ fontSize: '13px', fontWeight: 500, color: signalCfg.color }}>
-                {signalCfg.icon} {signalCfg.label}
-              </span>
+            {pick && (
+              <div className="callout" style={{ borderLeftColor: 'var(--accent)' }}>
+                <p className="eyebrow" style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                  <span>Pick · {pick.signalType}</span> <Confidence level={pick.confidence} />
+                </p>
+                <p className="prose">{pick.reason}</p>
+              </div>
             )}
           </div>
+        </section>
+      )}
 
-          {/* STATS 2×3 GRID */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-            <StatCard label="Price"      value={priceLoading ? '...' : priceStr} />
-            <StatCard
-              label="24h Change"
-              value={priceLoading ? '...' : changeStr}
-              valueColor={changeNum !== null ? (isPositive ? '#22c55e' : '#ef4444') : undefined}
-              subText={priceLoading ? null : vsMarket}
-            />
-            <StatCard label="Mentions"   value={data.mentionCount?.toString()} />
-            <StatCard label="Market Cap" value={priceLoading ? '...' : formatLargeNum(liveMarketCap)} />
-            <StatCard label="Volume"     value={priceLoading ? '...' : formatVolume(liveVolume)} />
-            <StatCard label="Bucket"     value={bucketLabel} />
-          </div>
+      {yahooOnly && (
+        <div className="note" style={{ marginTop: 40 }}>No Reddit coverage yet. This one is here because of what it did on the tape.</div>
+      )}
 
-          {/* TABS */}
-          <div>
-            {/* Tab bar */}
-            <div style={{ display: 'flex', borderBottom: '1px solid rgba(0,0,0,0.08)', marginBottom: '20px' }}>
-              {TABS.map((tab, i) => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(i)}
-                  style={{
-                    background:    'none',
-                    border:        'none',
-                    borderBottom:  i === activeTab ? '2px solid var(--brand)' : '2px solid transparent',
-                    padding:       '10px 16px',
-                    fontSize:      '14px',
-                    fontWeight:    i === activeTab ? 600 : 400,
-                    color:         i === activeTab ? 'var(--brand)' : 'var(--text-secondary)',
-                    cursor:        'pointer',
-                    marginBottom:  '-1px',
-                    transition:    'color 0.15s',
-                  }}
-                >
-                  {tab}
-                </button>
+      {!yahooOnly && (
+        <section className="section">
+          <SectionHead
+            eyebrow={`${data.posts?.length ?? 0} posts this scan`}
+            light="on"
+            heavy="reddit"
+            action={<a className="link" href={`https://www.reddit.com/search/?q=${encodeURIComponent(symbol)}&type=link&sort=top`} target="_blank" rel="noopener noreferrer">Search Reddit <span className="link__arrow" aria-hidden>↗</span></a>}
+          />
+          {data.posts?.length ? (
+            <div className="posts">
+              {data.posts.slice(0, 12).map((p, i) => (
+                <a key={p.redditId ?? i} href={p.url} target="_blank" rel="noopener noreferrer" className="post">
+                  <span className="post__sub">r/{p.subreddit}</span>
+                  <span className="post__title">{p.title}</span>
+                  <span className="post__stats">{(p.upvotes ?? 0).toLocaleString()} ▲ · {(p.numComments ?? 0).toLocaleString()} comments</span>
+                </a>
               ))}
             </div>
-
-            {/* AI Analysis tab */}
-            {activeTab === 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                {data.summary ? (
-                  <>
-                    {/* Badge row: sentiment + key theme as a one-line italic quote */}
-                    {(sentimentStyle || data.keyTheme) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                        <SentimentBadge sentiment={data.sentiment} />
-                        {data.keyTheme && (
-                          <span style={{ fontSize: '13px', fontStyle: 'italic', color: 'var(--text-secondary)' }}>
-                            “{data.keyTheme}”
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Separator */}
-                    <div style={{ height: '1px', background: 'rgba(0,0,0,0.06)' }} />
-
-                    {/* AI summary */}
-                    <p style={{ fontSize: '13px', lineHeight: 1.6, color: '#1d1d1f', margin: 0 }}>
-                      {data.summary}
-                    </p>
-                  </>
-                ) : (
-                  <p style={{ fontSize: '14px', color: '#6e6e73' }}>No AI analysis available for this ticker.</p>
-                )}
-              </div>
-            )}
-
-            {/* Reddit Posts tab */}
-            {activeTab === 1 && (
-              <div>
-                {data.posts && data.posts.length > 0 ? (
-                  <>
-                    <div style={{ maxHeight: '480px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      {data.posts.slice(0, 10).map((post, i) => (
-                        <PostRow key={post.redditId ?? post.url ?? i} post={post} />
-                      ))}
-                    </div>
-                    {data.posts.length > 10 && (
-                      <a
-                        href={`https://www.reddit.com/search/?q=${encodeURIComponent(symbol)}&type=link&sort=top`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ display: 'inline-block', marginTop: '12px', fontSize: '13px', color: 'var(--brand)', textDecoration: 'none' }}
-                        onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
-                      >
-                        View more on Reddit
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <p style={{ fontSize: '14px', color: '#6e6e73' }}>No posts found mentioning {symbol}.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-        </div>{/* end left */}
-
-        {/* ── RIGHT 55% — sticky chart ── */}
-        <div style={{ flex: 1, position: 'sticky', top: '88px', alignSelf: 'flex-start', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-
-          {/* Timeframe pills — right-aligned */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-            {TIMEFRAMES.map((tf, i) => {
-              const isActive = i === tfIndex;
-              return (
-                <button
-                  key={tf.label}
-                  onClick={() => setTfIndex(i)}
-                  style={{
-                    background:   isActive ? 'var(--brand)' : 'rgba(0,0,0,0.06)',
-                    color:        isActive ? '#ffffff' : 'var(--text-secondary)',
-                    border:       'none',
-                    borderRadius: '999px',
-                    padding:      '5px 13px',
-                    fontSize:     '12px',
-                    fontWeight:   500,
-                    cursor:       'pointer',
-                    transition:   'background 0.15s, color 0.15s',
-                  }}
-                >
-                  {tf.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Chart */}
-          <div
-            style={{
-              overflow:     'hidden',
-              borderRadius: '16px',
-              padding:      '4px',
-              background:   '#ffffff',
-              border:       '1px solid rgba(0,0,0,0.07)',
-            }}
-          >
-            <iframe
-              key={currentInterval}
-              src={chartSrc}
-              width="100%"
-              height="480"
-              style={{ border: 'none', borderRadius: '13px', display: 'block' }}
-              title={`${symbol} price chart`}
-            />
-          </div>
-
-        </div>{/* end right */}
-
-      </div>
-
-      {/* ABOUT SECTION */}
-      {!priceLoading && (longName || description) && (
-        <div
-          style={{
-            marginTop:    '36px',
-            padding:      '28px 32px',
-            background:   '#ffffff',
-            border:       '1px solid rgba(0,0,0,0.07)',
-            borderRadius: '16px',
-          }}
-        >
-          <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#1d1d1f', margin: '0 0 16px' }}>
-            About {longName ?? data.ticker ?? symbol}
-          </h2>
-
-          {description && (
-            <div style={{ margin: '0 0 20px' }}>
-              <p style={{
-                fontSize: '14px', lineHeight: 1.75, color: 'var(--text-primary)', margin: 0,
-                ...(aboutExpanded ? {} : {
-                  display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-                }),
-              }}>
-                {description}
-              </p>
-              <button
-                onClick={() => setAboutExpanded(v => !v)}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '4px',
-                  marginTop: '8px', padding: 0, background: 'none', border: 'none', cursor: 'pointer',
-                  fontSize: '13px', fontWeight: 500, color: 'var(--brand)',
-                }}
-              >
-                {aboutExpanded ? 'Read less' : 'Read more'}
-                <IconChevronDown
-                  size={14}
-                  stroke={2}
-                  style={{ transition: 'transform 0.15s ease', transform: aboutExpanded ? 'rotate(180deg)' : 'none' }}
-                />
-              </button>
-            </div>
-          )}
-
-          {(sector || industry || website || employees) && (
-            <div style={{
-              display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px',
-              borderTop: '1px solid rgba(0,0,0,0.06)', paddingTop: '20px',
-            }}>
-              {sector && <InfoPill label="Sector">{sector}</InfoPill>}
-              {industry && <InfoPill label="Industry">{industry}</InfoPill>}
-              {employees && <InfoPill label="Employees">{employees.toLocaleString()}</InfoPill>}
-              {website && (
-                <InfoPill label="Website">
-                  <a
-                    href={website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ color: 'var(--brand)', textDecoration: 'none' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.textDecoration = 'underline'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.textDecoration = 'none'; }}
-                  >
-                    {website.replace(/^https?:\/\//, '')}
-                  </a>
-                </InfoPill>
-              )}
-            </div>
-          )}
-        </div>
+          ) : <Empty title="No posts found">Nothing in this scan mentioned {symbol} by name.</Empty>}
+        </section>
       )}
-    </div>
-  );
-}
 
-function BackBtn({ navigate }) {
-  return (
-    <button
-      onClick={() => navigate(-1)}
-      style={{
-        background: 'none',
-        border:     'none',
-        cursor:     'pointer',
-        padding:    0,
-        color:      '#6e6e73',
-        fontSize:   '14px',
-        display:    'flex',
-        alignItems: 'center',
-        gap:        '6px',
-      }}
-      onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.6'; }}
-      onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
-    >
-      &#8592; Back
-    </button>
+      {!liveL && <About name={name ?? symbol} description={live?.description} sector={live?.sector} industry={live?.industry} employees={live?.employees} website={live?.website} />}
+
+      <div style={{ marginTop: 56 }}><Link to="/hot" className="link">More hot tickers <span className="link__arrow" aria-hidden>→</span></Link></div>
+    </div>
   );
 }

@@ -36,7 +36,8 @@ Twice a day (8:30 AM and 5:00 PM EDT, weekdays) the pipeline:
 | Reddit data | Arctic Shift public API (no credentials needed) |
 | Scheduling | `node-cron` |
 | Frontend | React 18, Vite, React Router v7 |
-| Styling | Tailwind CSS v4, shadcn/ui components |
+| Styling | Plain CSS design system (`src/styles.css`), Archivo + Geist Mono |
+| Charts | Recharts (simulation), TradingView embed (ticker detail) |
 
 ---
 
@@ -79,8 +80,10 @@ Undervalued/
 └── frontend/
     └── src/
         ├── App.jsx                   # Route definitions
-        ├── hooks/useApi.js           # Generic fetch hook
-        ├── components/               # Layout, NavBar, TickerCard, shadcn primitives
+        ├── styles.css                # Design tokens + every component style
+        ├── hooks/useApi.js           # Fetch hook with a per-session cache
+        ├── lib/                      # Formatting helpers + shared UI pieces
+        ├── components/               # Layout (top bar, ticker tape, footer), tables
         └── pages/
             ├── Dashboard.jsx         # Overview: runs, stats, top tickers
             ├── HotPage.jsx           # Reddit Hot + Yahoo Finance + Claude's Picks
@@ -131,7 +134,7 @@ cd frontend
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
+Open [http://localhost:5173](http://localhost:5173). The dev server passes `/api` through to the backend on port 3001; set `VITE_API_URL` to point the frontend somewhere else.
 
 The scheduler starts automatically with the backend. Pipelines fire at 8:30 AM and 5:00 PM EDT on weekdays. To trigger a run immediately, use the manual endpoints below.
 

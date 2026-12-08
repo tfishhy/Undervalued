@@ -1,492 +1,74 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useApi } from '@/hooks/useApi';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useNavigate } from 'react-router-dom';
-import EmptyState from '@/components/EmptyState';
-import { SentimentBadge, PriceChangePill, MONO_FONT } from '@/lib/ui';
+import { Empty, Key, PageHead, SectionHead, SkeletonRows } from '@/lib/ui';
+import { FeedTable, MarketTable, PickCards } from '@/components/Tables';
+import { clock } from '@/lib/format';
+import { SortWords, sortTickers } from '@/components/SortWords';
 
-// --- Shared style constants -------------------------------------------------
-
-const SIGNAL_TYPE_LABELS = {
-  top_gainer:  'Top Gainer',
-  day_gainer:  'Top Gainer',
-  most_active: 'Most Active',
-  both:        'Both',
-};
-
-const SIGNAL_TYPE_STYLES = {
-  top_gainer:  { bg: '#dcfce7', color: '#166534' },
-  day_gainer:  { bg: '#dcfce7', color: '#166534' },
-  most_active: { bg: '#dbeafe', color: '#1e40af' },
-  both:        { bg: '#ede9fe', color: '#6d28d9' },
-};
-
-const PICK_SIGNAL_STYLES = {
-  convergence:        { bg: '#fef3c7', color: '#92400e', border: '#f59e0b' },
-  contrarian:         { bg: '#fee2e2', color: '#991b1b', border: '#ef4444' },
-  'hidden momentum':  { bg: '#ede9fe', color: '#6d28d9', border: '#8b5cf6' },
-  'genuine dd':       { bg: '#dcfce7', color: '#166534', border: '#22c55e' },
-  'early signal':     { bg: '#e0f2fe', color: '#0c4a6e', border: '#0ea5e9' },
-};
-
-function fmt(val) {
-  const n = Number(val);
-  return isNaN(n) || val === null || val === undefined ? null : n;
-}
-
-// --- Shared micro-components ------------------------------------------------
-
-function SignalTypeBadge({ signalType }) {
-  const key = signalType?.toLowerCase();
-  const style = SIGNAL_TYPE_STYLES[key] ?? { bg: 'rgba(0,0,0,0.06)', color: 'var(--text-secondary)' };
-  const label = SIGNAL_TYPE_LABELS[key] ?? signalType ?? '-';
-  return (
-    <span
-      className="w-fit rounded-full px-2 py-0.5 text-[11px] font-medium"
-      style={{ background: style.bg, color: style.color }}
-    >
-      {label}
-    </span>
-  );
-}
-
-// Segmented confidence bar — 3 segments, filled by level (item 9).
-function ConfidenceBar({ level, color }) {
-  return (
-    <span className="ml-1.5 inline-flex" style={{ gap: '3px' }}>
-      {[1, 2, 3].map(n => (
-        <span
-          key={n}
-          style={{
-            display: 'inline-block', width: '8px', height: '8px', borderRadius: '2px',
-            background: n <= level ? color : 'rgba(0,0,0,0.1)',
-          }}
-        />
-      ))}
-    </span>
-  );
-}
-
-// --- Sort control -----------------------------------------------------------
-
-function SortControl({ options, value, onChange }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-      {options.map((opt) => {
-        const isActive = opt.value === value;
-        return (
-          <button
-            key={opt.value}
-            onClick={() => onChange(opt.value)}
-            style={{
-              fontSize: '12px',
-              fontWeight: 400,
-              background: 'none',
-              border: 'none',
-              borderBottom: isActive ? '1.5px solid var(--text-primary)' : '1.5px solid transparent',
-              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-              padding: '0 0 2px 0',
-              transition: 'color 0.1s',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-// --- Panel shell ------------------------------------------------------------
-
-function Panel({ label, subLabel, headerRight, children, scrollable = false }) {
-  return (
-    <div
-      className="flex flex-col rounded-2xl p-5"
-      style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
-    >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-            {label}
-          </span>
-          {subLabel && (
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              {subLabel}
-            </span>
-          )}
-        </div>
-        {headerRight && <div>{headerRight}</div>}
-      </div>
-      {scrollable ? (
-        <div className="relative">
-          <div className="overflow-y-auto pr-0.5" style={{ maxHeight: '520px' }}>
-            {children}
-          </div>
-          <div
-            className="pointer-events-none absolute bottom-0 left-0 right-0 h-10 rounded-b-xl"
-            style={{ background: 'linear-gradient(to bottom, transparent, rgba(0,0,0,0.05))' }}
-          />
-        </div>
-      ) : (
-        children
-      )}
-    </div>
-  );
-}
-
-// --- Skeletons --------------------------------------------------------------
-
-function PanelSkeleton({ rows = 5 }) {
-  return (
-    <div className="flex flex-col gap-2">
-      {Array.from({ length: rows }).map((_, i) => (
-        <Skeleton key={i} className="h-14 w-full rounded-xl" />
-      ))}
-    </div>
-  );
-}
-
-function PickGridSkeleton() {
-  return (
-    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <Skeleton key={i} className="h-28 w-full rounded-xl" />
-      ))}
-    </div>
-  );
-}
-
-// --- Reddit Hot row ---------------------------------------------------------
-
-function RedditRow({ ticker, sentiment, summary, mentionCount, change24h, maxMentions }) {
-  const navigate = useNavigate();
-  const barPct = mentionCount && maxMentions
-    ? Math.min(100, Math.round((mentionCount / maxMentions) * 100))
-    : 0;
-
-  return (
-    <div
-      className="flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3 transition-all duration-150"
-      style={{
-        background: 'rgba(255,255,255,0.85)',
-        border:     '1px solid rgba(0,0,0,0.06)',
-        boxShadow:  '0 1px 2px rgba(0,0,0,0.04)',
-      }}
-      onClick={() => navigate(`/ticker/${ticker}`)}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'rgba(248,248,250,0.98)';
-        e.currentTarget.style.boxShadow  = '0 2px 10px rgba(0,0,0,0.08)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'rgba(255,255,255,0.85)';
-        e.currentTarget.style.boxShadow  = '0 1px 2px rgba(0,0,0,0.04)';
-      }}
-    >
-      <div className="flex w-24 shrink-0 flex-col gap-1">
-        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: 'var(--text-primary)' }}>
-          {ticker}
-        </span>
-        <SentimentBadge sentiment={sentiment} />
-      </div>
-
-      <div className="min-w-0 flex-1">
-        {summary ? (
-          <p className="truncate" style={{ fontSize: '12.5px', lineHeight: 1.55, color: 'var(--text-secondary)' }}>
-            {summary}
-          </p>
-        ) : (
-          <p style={{ fontSize: '12.5px', color: 'rgba(0,0,0,0.18)' }}>
-            No summary
-          </p>
-        )}
-      </div>
-
-      <div className="flex w-40 shrink-0 flex-col items-end gap-1.5">
-        <PriceChangePill change24h={change24h} />
-        <div className="flex w-full items-center gap-2">
-          <span style={{ fontSize: '11px', color: 'var(--text-secondary)', minWidth: '60px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-            {mentionCount ?? 0} mentions
-          </span>
-          <div className="flex-1 overflow-hidden" style={{ height: '3px', borderRadius: '999px', background: 'rgba(99,102,241,0.12)' }}>
-            <div
-              style={{ height: '100%', width: `${barPct}%`, borderRadius: '999px', background: 'var(--brand)' }}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// --- Yahoo Hot row ----------------------------------------------------------
-
-function YahooRow({ ticker, change24h, relativeVolume, signalType }) {
-  const navigate = useNavigate();
-  const rv = fmt(relativeVolume);
-  const volBarPct = rv !== null ? Math.min(100, Math.round((rv / 5) * 100)) : 0;
-
-  return (
-    <div
-      className="relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-4 py-3 transition-all duration-150"
-      style={{
-        background: 'rgba(255,255,255,0.85)',
-        border:     '1px solid rgba(0,0,0,0.06)',
-        boxShadow:  '0 1px 2px rgba(0,0,0,0.04)',
-      }}
-      onClick={() => navigate(`/ticker/${ticker}`)}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'rgba(248,248,250,0.98)';
-        e.currentTarget.style.boxShadow  = '0 2px 10px rgba(0,0,0,0.08)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'rgba(255,255,255,0.85)';
-        e.currentTarget.style.boxShadow  = '0 1px 2px rgba(0,0,0,0.04)';
-      }}
-    >
-      <div className="flex w-24 shrink-0 flex-col gap-1">
-        <span style={{ fontSize: '15px', fontWeight: 700, fontFamily: MONO_FONT, color: 'var(--text-primary)' }}>
-          {ticker}
-        </span>
-        <SignalTypeBadge signalType={signalType} />
-      </div>
-
-      <div className="flex-1" />
-
-      {/* Price pill + inline vol badge */}
-      <div className="flex shrink-0 items-center gap-2">
-        <PriceChangePill change24h={change24h} />
-        <span
-          className="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
-          style={{ background: 'rgba(109,40,217,0.08)', color: '#6d28d9' }}
-        >
-          {rv !== null ? `${rv.toFixed(1)}x vol` : '—'}
-        </span>
-      </div>
-
-      {/* Thin volume bar pinned to the card bottom */}
-      <div
-        className="absolute bottom-0 left-0"
-        style={{ height: '2px', width: `${volBarPct}%`, background: 'rgba(109,40,217,0.45)', borderRadius: '0 0 8px 8px' }}
-      />
-    </div>
-  );
-}
-
-// --- Claude's Pick card -----------------------------------------------------
-
-function PickCard({ ticker, reason, signalType, confidence, change24h, relativeVolume, mentionCount }) {
-  const navigate = useNavigate();
-  const key = signalType?.toLowerCase() ?? '';
-  const style = PICK_SIGNAL_STYLES[key] ?? { bg: 'rgba(0,0,0,0.06)', color: 'var(--text-secondary)', border: '#d1d5db' };
-  const rv = fmt(relativeVolume);
-  const mc = fmt(mentionCount);
-
-  return (
-    <div
-      className="flex cursor-pointer flex-col gap-2.5 rounded-xl px-5 py-4 transition-all duration-150"
-      style={{
-        background: 'rgba(255,255,255,0.90)',
-        border: '1px solid rgba(0,0,0,0.06)',
-        borderLeft: `3px solid ${style.border}`,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-      }}
-      onClick={() => navigate(`/ticker/${ticker}`)}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'rgba(248,248,250,0.98)';
-        e.currentTarget.style.boxShadow  = '0 4px 12px rgba(0,0,0,0.07)';
-        e.currentTarget.style.transform  = 'translateY(-1px)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'rgba(255,255,255,0.90)';
-        e.currentTarget.style.boxShadow  = '0 1px 3px rgba(0,0,0,0.06)';
-        e.currentTarget.style.transform  = 'translateY(0)';
-      }}
-    >
-      {/* Top row: ticker + signal badge */}
-      <div className="flex items-center justify-between">
-        <span className="text-xl font-bold" style={{ color: 'var(--text-primary)', fontFamily: MONO_FONT }}>
-          {ticker}
-        </span>
-        <span
-          className="flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-          style={{ background: style.bg, color: style.color }}
-        >
-          {signalType}
-          <ConfidenceBar level={confidence ?? 1} color={style.border} />
-        </span>
-      </div>
-
-      {/* Reason */}
-      <p className="text-sm leading-snug" style={{ color: 'var(--text-secondary)' }}>
-        {reason}
-      </p>
-
-      {/* Bottom row: stats */}
-      <div className="flex items-center gap-2">
-        <PriceChangePill change24h={change24h} />
-        {rv !== null && (
-          <span
-            className="rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
-            style={{ background: 'rgba(109,40,217,0.08)', color: '#6d28d9' }}
-          >
-            {rv.toFixed(1)}x vol
-          </span>
-        )}
-        {mc !== null && mc > 0 && (
-          <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-            {mc} mentions
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// --- Page -------------------------------------------------------------------
-
-function formatRunTime(isoStr) {
-  if (!isoStr) return null;
-  try {
-    const d = new Date(isoStr + 'Z');
-    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  } catch {
-    return null;
-  }
-}
-
-const REDDIT_SORT_OPTIONS = [
-  { value: 'mentions',    label: 'Most mentioned' },
-  { value: 'change_desc', label: 'Price: high' },
-  { value: 'change_asc',  label: 'Price: low' },
+const SORTS = [
+  { value: 'mentions', label: 'Most mentioned' },
+  { value: 'up', label: 'Biggest gain' },
+  { value: 'down', label: 'Biggest drop' },
 ];
 
 export default function HotPage() {
-  const { data: redditData, loading: redditLoading } = useApi('/hot');
-  const { data: yahooRaw,   loading: yahooLoading  } = useApi('/market-signals');
-  const { data: picksData,  loading: picksLoading  } = useApi('/convergence');
-  const [redditSort, setRedditSort] = useState('mentions');
+  const { data: reddit, loading: redditL } = useApi('/hot');
+  const { data: signals, loading: signalsL } = useApi('/market-signals');
+  const { data: picks, loading: picksL } = useApi('/convergence');
+  const [sort, setSort] = useState('mentions');
+  const { hash } = useLocation();
 
-  const yahooData = (yahooRaw ?? [])
-    .filter(s => s.relativeVolume != null)
+  // the Today page links straight to the picks
+  useEffect(() => {
+    if (hash && !picksL) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, picksL]);
+
+  const market = [...(signals ?? [])]
+    .filter((s) => s.relativeVolume != null)
     .sort((a, b) => (b.relativeVolume ?? 0) - (a.relativeVolume ?? 0))
     .slice(0, 20);
-
-  const sortedReddit = [...(redditData ?? [])].sort((a, b) => {
-    if (redditSort === 'mentions')    return (b.mentionCount ?? 0) - (a.mentionCount ?? 0);
-    if (redditSort === 'change_desc') return (b.change24h ?? -Infinity) - (a.change24h ?? -Infinity);
-    if (redditSort === 'change_asc')  return (a.change24h ?? Infinity)  - (b.change24h ?? Infinity);
-    return 0;
-  });
-
-  const maxMentions = Math.max(...(redditData ?? []).map(t => t.mentionCount ?? 0), 1);
-
-  const picks = picksData ?? [];
-  const runTime = picks.length > 0 ? formatRunTime(picks[0].runCompletedAt) : null;
+  const updated = picks?.length ? clock(picks[0].runCompletedAt) : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '22px', fontWeight: 600, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.3px', fontFamily: 'var(--font-heading)' }}>
-          Hot Tickers
-        </h1>
-        <p style={{ fontSize: '14px', color: 'var(--text-secondary)', margin: 0 }}>
-          Stocks that Reddit is talking about and Yahoo Finance is flagging — combined into one view.
-        </p>
-      </div>
+    <div className="page">
+      <PageHead
+        eyebrow="Reddit × Yahoo Finance"
+        light="what's"
+        heavy="trending"
+        lede="the stocks reddit talks about most, the ones trading unusually hard, and claude's picks where the two line up."
+      />
 
-      {/* Top two panels */}
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <section className="section" id="picks" style={{ marginTop: 56 }}>
+        <SectionHead
+          eyebrow={updated ? `Updated ${updated}` : 'Convergence'}
+          light="claude's"
+          heavy="picks"
+          lede={picks?.length ? `${picks.length} stocks where the reddit talk and the price move point the same way, most confident first.` : undefined}
+        />
+        {picksL ? <SkeletonRows rows={4} /> : picks?.length
+          ? <><PickCards picks={[...picks].sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))} /><Key mood={false} confidence volume /></>
+          : <Empty title="No picks yet">Claude picks after each scan: 8:30 am and 5:00 pm et, weekdays.</Empty>}
+      </section>
 
-        {/* Panel 1 - Reddit Hot */}
-        <Panel
-          label="Reddit Hot"
-          subLabel="r/ most mentioned"
-          scrollable
-          headerRight={
-            <SortControl
-              options={REDDIT_SORT_OPTIONS}
-              value={redditSort}
-              onChange={setRedditSort}
-            />
-          }
-        >
-          {redditLoading ? (
-            <PanelSkeleton rows={6} />
-          ) : !redditData || redditData.length === 0 ? (
-            <EmptyState title="No Reddit data yet" message="Check back after the next pipeline run." />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {sortedReddit.map(t => (
-                <RedditRow key={t.ticker} {...t} maxMentions={maxMentions} />
-              ))}
-            </div>
-          )}
-        </Panel>
+      <section className="section">
+        <SectionHead
+          eyebrow="r/wallstreetbets, r/stocks + 4 more"
+          light="most talked"
+          heavy="about"
+          action={reddit?.length > 1 && <SortWords options={SORTS} value={sort} onChange={setSort} />}
+        />
+        {redditL ? <SkeletonRows /> : reddit?.length
+          ? <><FeedTable rows={sortTickers(reddit, sort)} /><Key /></>
+          : <Empty title="No Reddit data yet">Check back after the next scan.</Empty>}
+      </section>
 
-        {/* Panel 2 - Yahoo Hot */}
-        <Panel label="Yahoo Finance" subLabel="top 20 by relative volume" scrollable>
-          {yahooLoading ? (
-            <PanelSkeleton rows={6} />
-          ) : yahooData.length === 0 ? (
-            <EmptyState title="No Yahoo signals yet" message="Check back after the next pipeline run." />
-          ) : (
-            <div className="flex flex-col gap-2">
-              {yahooData.map(s => (
-                <YahooRow
-                  key={s.ticker}
-                  ticker={s.ticker}
-                  change24h={s.change24h}
-                  relativeVolume={s.relativeVolume}
-                  signalType={s.signalType}
-                />
-              ))}
-            </div>
-          )}
-        </Panel>
-      </div>
-
-      {/* Claude's Picks */}
-      <div
-        className="rounded-2xl p-5"
-        style={{ background: '#ffffff', border: '1px solid rgba(0,0,0,0.07)', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
-      >
-        <div className="mb-4 flex flex-wrap items-baseline gap-2">
-          <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>
-            Claude's Picks
-          </span>
-          {runTime && (
-            <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              updated {runTime}
-            </span>
-          )}
-          <span className="text-xs italic" style={{ color: 'var(--text-secondary)' }}>
-            "{picks.length > 0 ? `${picks.length} tickers worth watching today` : 'AI-curated picks'}"
-          </span>
-        </div>
-
-        {picksLoading ? (
-          <PickGridSkeleton />
-        ) : picks.length === 0 ? (
-          <div
-            className="flex flex-col items-center justify-center gap-2 rounded-xl py-12"
-            style={{ background: 'rgba(255,255,255,0.6)', border: '1px dashed rgba(0,0,0,0.10)' }}
-          >
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Analysis runs at 8:30 AM and 5:00 PM EDT
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {picks.map(p => (
-              <PickCard key={p.ticker} {...p} />
-            ))}
-          </div>
-        )}
-      </div>
+      <section className="section">
+        <SectionHead eyebrow="From Yahoo Finance" light="trading" heavy="hard" lede="today's biggest gainers and most-traded stocks, ranked by how far above their usual volume they are." />
+        {signalsL ? <SkeletonRows /> : market.length
+          ? <MarketTable rows={market} />
+          : <Empty title="No market signals yet">Check back after the next scan.</Empty>}
+      </section>
     </div>
   );
 }
